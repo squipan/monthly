@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowRight, Trash2, X } from 'lucide-react';
 import {
   DEBT_DIRECTIONS,
   PARTY_META,
@@ -74,8 +74,6 @@ export function EntrySheet({
   // Expense form state
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'groceries');
   const [amount, setAmount] = useState('');
-  const [paidBy, setPaidBy] = useState<PartyId>('wallet');
-  const [isNecessary, setIsNecessary] = useState(true);
   const [date, setDate] = useState(todayISOForMonth(year, month));
   const [note, setNote] = useState('');
 
@@ -94,16 +92,12 @@ export function EntrySheet({
       if (mode.item) {
         setCategoryId(mode.item.categoryId);
         setAmount(String(mode.item.amount));
-        setPaidBy(mode.item.paidBy);
-        setIsNecessary(mode.item.isNecessary);
         setDate(mode.item.date);
         setNote(mode.item.note);
       } else {
         const defCat = categories.find((c) => c.id === 'groceries') || categories[0];
         setCategoryId(defCat.id);
         setAmount('');
-        setPaidBy('wallet');
-        setIsNecessary(defCat.necessary);
         setDate(todayISOForMonth(year, month));
         setNote('');
       }
@@ -151,9 +145,6 @@ export function EntrySheet({
 
   const handleSelectCategory = (cat: Category) => {
     setCategoryId(cat.id);
-    if (mode.type === 'expense' && !mode.item) {
-      setIsNecessary(cat.necessary);
-    }
   };
 
   const handleSelectWho = (person: PersonId) => {
@@ -172,14 +163,15 @@ export function EntrySheet({
     try {
       const parts = parseDateParts(date);
       if (mode.type === 'expense') {
+        const selectedCat = categories.find((c) => c.id === categoryId);
         await onSaveExpense(
           {
             year: parts.year,
             month: parts.month,
             categoryId,
             amount: numericAmount,
-            paidBy,
-            isNecessary,
+            paidBy: 'wallet',
+            isNecessary: selectedCat?.necessary ?? true,
             date,
             note,
           },
@@ -235,9 +227,6 @@ export function EntrySheet({
           : isEditing
             ? t.editDebt
             : t.addDebtTitle;
-
-  const willAutoDebt =
-    mode.type === 'expense' && paidBy !== 'wallet' && isNecessary;
 
   return (
     <div
@@ -310,103 +299,31 @@ export function EntrySheet({
 
           {/* EXPENSE FIELDS */}
           {mode.type === 'expense' && (
-            <>
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-ink-soft">{t.category}</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {categories.map((cat) => {
-                    const selected = cat.id === categoryId;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => handleSelectCategory(cat)}
-                        className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition cursor-pointer ${
-                          selected
-                            ? 'bg-cream border-sage shadow-sm ring-1 ring-sage/30'
-                            : 'bg-paper border-line hover:bg-cream/60'
-                        }`}
-                      >
-                        <CategoryIcon category={cat} size="sm" />
-                        <span className="text-[11px] font-medium text-ink leading-tight text-center line-clamp-1 w-full">
-                          {getCategoryChipLabel(cat, lang)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-ink-soft">{t.paidBy}</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['wallet', 'd', 's'] as PartyId[]).map((p) => {
-                    const selected = paidBy === p;
-                    const meta = PARTY_META[p];
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setPaidBy(p)}
-                        className="py-2.5 px-2 rounded-2xl text-xs font-semibold transition cursor-pointer border"
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: meta.bg,
-                                color: meta.color,
-                                borderColor: meta.dot,
-                              }
-                            : {
-                                backgroundColor: '#FFFFFF',
-                                color: '#6E665C',
-                                borderColor: '#ECE7DF',
-                              }
-                        }
-                      >
-                        {partyLabel(p)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Necessary toggle when paid out-of-pocket */}
-              {paidBy !== 'wallet' && (
-                <div className="rounded-2xl bg-cream border border-line p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-semibold text-ink">
-                        {t.necessaryTitle}
-                      </div>
-                      <div className="text-[11px] text-ink-soft mt-0.5">
-                        {t.necessarySub(partyLabel('wallet'), partyLabel(paidBy))}
-                      </div>
-                    </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-ink-soft">{t.category}</label>
+              <div className="grid grid-cols-4 gap-2">
+                {categories.map((cat) => {
+                  const selected = cat.id === categoryId;
+                  return (
                     <button
+                      key={cat.id}
                       type="button"
-                      role="switch"
-                      aria-checked={isNecessary}
-                      onClick={() => setIsNecessary((v) => !v)}
-                      className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
-                        isNecessary ? 'bg-sage' : 'bg-line-strong'
+                      onClick={() => handleSelectCategory(cat)}
+                      className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition cursor-pointer ${
+                        selected
+                          ? 'bg-cream border-sage shadow-sm ring-1 ring-sage/30'
+                          : 'bg-paper border-line hover:bg-cream/60'
                       }`}
                     >
-                      <span
-                        className={`block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform absolute top-0.5 ${
-                          isNecessary ? 'translate-x-5.5' : 'translate-x-0.5'
-                        }`}
-                      />
+                      <CategoryIcon category={cat} size="sm" />
+                      <span className="text-[11px] font-medium text-ink leading-tight text-center line-clamp-1 w-full">
+                        {getCategoryChipLabel(cat, lang)}
+                      </span>
                     </button>
-                  </div>
-                  {willAutoDebt && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-iris bg-iris-soft rounded-xl px-2.5 py-1.5">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      {t.autoDebtHint(partyLabel('wallet'), partyLabel(paidBy))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {/* CONTRIBUTION FIELDS */}

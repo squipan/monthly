@@ -1,13 +1,12 @@
 import { Copy, Plus, Sparkles } from 'lucide-react';
-import { formatYen, PARTY_META } from '../constants';
+import { formatYen } from '../constants';
 import {
   getCategoryChipLabel,
   getCategoryLabel,
-  getPartyLabel,
   STRINGS,
   type Lang,
 } from '../lib/i18n';
-import type { Category, Expense, HouseholdSettings } from '../types';
+import type { Category, Expense } from '../types';
 import { CategoryIcon } from './CategoryIcon';
 
 interface Props {
@@ -16,7 +15,6 @@ interface Props {
   lang: Lang;
   expenses: Expense[];
   categories: Category[];
-  settings: HouseholdSettings;
   onSelectMonth: (month: number) => void;
   onAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
@@ -29,7 +27,6 @@ export function ExpensesTab({
   lang,
   expenses,
   categories,
-  settings,
   onSelectMonth,
   onAddExpense,
   onEditExpense,
@@ -211,8 +208,6 @@ export function ExpensesTab({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {monthExpenses.map((item) => {
             const cat = getCategory(item.categoryId);
-            const payerMeta = PARTY_META[item.paidBy];
-            const showDebtTag = item.paidBy !== 'wallet' && item.isNecessary;
 
             return (
               <button
@@ -223,24 +218,11 @@ export function ExpensesTab({
               >
                 <CategoryIcon category={cat} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-sm font-semibold text-ink truncate">
-                      {getCategoryLabel(cat, lang)}
-                    </span>
-                    {showDebtTag && (
-                      <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: payerMeta.bg,
-                          color: payerMeta.color,
-                        }}
-                      >
-                        {t.walletDebtBadge}
-                      </span>
-                    )}
+                  <div className="text-sm font-semibold text-ink truncate">
+                    {getCategoryLabel(cat, lang)}
                   </div>
                   <div className="text-xs text-ink-soft truncate mt-0.5">
-                    {item.note || (lang === 'en' ? cat.jp : cat.name) || t.sharedExpenseFallback} · {getPartyLabel(item.paidBy, settings.names, lang)}
+                    {item.note || (lang === 'en' ? cat.jp : cat.name) || t.sharedExpenseFallback}
                   </div>
                 </div>
                 <div className="text-right shrink-0">

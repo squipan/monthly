@@ -685,7 +685,6 @@ export default function App() {
               lang={lang}
               expenses={expenses}
               categories={categories}
-              settings={settings}
               onSelectMonth={setMonth}
               onAddExpense={() => setSheetMode({ type: 'expense' })}
               onEditExpense={(item) => setSheetMode({ type: 'expense', item })}
