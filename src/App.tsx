@@ -14,10 +14,17 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_YEAR,
   makeId,
-  MONTHS,
   todayISOForMonth,
 } from './constants';
 import { getDebtViewForYear } from './lib/finance';
+import {
+  getCategoryLabel,
+  getPartyLabel,
+  loadInitialLang,
+  saveLang,
+  STRINGS,
+  type Lang,
+} from './lib/i18n';
 import {
   fbDeleteContribution,
   fbDeleteDebt,
@@ -48,11 +55,19 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { DebtsTab } from './components/DebtsTab';
 import { EntrySheet } from './components/EntrySheet';
 import { ExpensesTab } from './components/ExpensesTab';
+import { LanguageToggle } from './components/LanguageToggle';
 import { SettingsSheet } from './components/SettingsSheet';
 import { WalletTab } from './components/WalletTab';
 import { YearPicker } from './components/YearPicker';
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => loadInitialLang());
+  const t = STRINGS[lang];
+  const handleChangeLang = (next: Lang) => {
+    setLang(next);
+    saveLang(next);
+  };
+
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [user, setUser] = useState<User | null>(null);
   const [localAccepted, setLocalAccepted] = useState(
@@ -154,7 +169,8 @@ export default function App() {
     existing?: Expense,
   ) => {
     const cat = categories.find((c) => c.id === data.categoryId);
-    const catLabel = cat?.name || 'Expense';
+    const catLabel = cat ? getCategoryLabel(cat, lang) : 'Expense';
+    const walletLabel = getPartyLabel('wallet', settings.names, lang);
 
     if (isFirebaseConfigured) {
       await fbSaveExpenseWithDebt(data, existing, catLabel, actorEmail);
@@ -229,18 +245,16 @@ export default function App() {
     if (data.month !== month) setMonth(data.month);
 
     if (data.paidBy !== 'wallet' && data.isNecessary) {
-      showToast(`Saved + added ${settings.names.wallet} → ${settings.names[data.paidBy]} debt`);
+      showToast(t.toastExpenseSavedDebt(walletLabel, settings.names[data.paidBy]));
     } else {
-      showToast(existing ? 'Expense updated' : 'Expense added');
+      showToast(existing ? t.toastExpenseUpdated : t.toastExpenseAdded);
     }
   };
 
   const handleDeleteExpense = (expense: Expense) => {
     setConfirmState({
-      title: 'Delete this expense?',
-      message: expense.linkedDebtId
-        ? 'This will also remove its automatically linked Wallet debt.'
-        : 'This entry will be removed from both phones and desktops.',
+      title: t.delExpenseTitle,
+      message: expense.linkedDebtId ? t.delExpenseMsgLinked : t.delExpenseMsg,
       action: async () => {
         if (isFirebaseConfigured) {
           await fbDeleteExpense(expense);
@@ -250,7 +264,7 @@ export default function App() {
             setDebts((prev) => prev.filter((d) => d.id !== expense.linkedDebtId));
           }
         }
-        showToast('Expense deleted');
+        showToast(t.toastExpenseDeleted);
       },
     });
   };
@@ -275,20 +289,20 @@ export default function App() {
       );
     }
     if (data.year !== year) setYear(data.year);
-    showToast(existing ? 'Deposit updated' : 'Deposit added');
+    showToast(existing ? t.toastDepositUpdated : t.toastDepositAdded);
   };
 
   const handleDeleteContribution = (contrib: Contribution) => {
     setConfirmState({
-      title: 'Delete this deposit?',
-      message: `Remove ${settings.names[contrib.who]}'s wallet contribution?`,
+      title: t.delDepositTitle,
+      message: t.delDepositMsg(settings.names[contrib.who]),
       action: async () => {
         if (isFirebaseConfigured) {
           await fbDeleteContribution(contrib.id);
         } else {
           setContributions((prev) => prev.filter((c) => c.id !== contrib.id));
         }
-        showToast('Deposit deleted');
+        showToast(t.toastDepositDeleted);
       },
     });
   };
@@ -317,7 +331,7 @@ export default function App() {
       );
     }
     if (data.year !== year) setYear(data.year);
-    showToast(existing ? 'Debt updated' : 'Debt added');
+    showToast(existing ? t.toastDebtUpdated : t.toastDebtAdded);
   };
 
   const handleToggleDebtSettled = async (debt: Debt) => {
@@ -337,22 +351,20 @@ export default function App() {
         ),
       );
     }
-    showToast(debt.settled ? 'Marked unpaid' : 'Marked settled');
+    showToast(debt.settled ? t.toastMarkedUnpaid : t.toastMarkedSettled);
   };
 
   const handleDeleteDebt = (debt: Debt) => {
     setConfirmState({
-      title: 'Delete this debt?',
-      message: debt.sourceExpenseId
-        ? 'This debt was created from a bill. The bill itself will stay in Expenses.'
-        : 'This entry will be removed permanently.',
+      title: t.delDebtTitle,
+      message: debt.sourceExpenseId ? t.delDebtMsgLinked : t.delDebtMsg,
       action: async () => {
         if (isFirebaseConfigured) {
           await fbDeleteDebt(debt.id);
         } else {
           setDebts((prev) => prev.filter((d) => d.id !== debt.id));
         }
-        showToast('Debt deleted');
+        showToast(t.toastDebtDeleted);
       },
     });
   };
@@ -363,7 +375,7 @@ export default function App() {
     } else {
       setSettings(next);
     }
-    showToast('Settings saved');
+    showToast(t.toastSettingsSaved);
   };
 
   const handleCopyPreviousMonth = async () => {
@@ -378,25 +390,25 @@ export default function App() {
     const existingCatIds = new Set(
       expenses.filter((e) => e.year === year && e.month === month).map((e) => e.categoryId),
     );
-    const toCopy = templates.filter((t) => !existingCatIds.has(t.categoryId));
+    const toCopy = templates.filter((tItem) => !existingCatIds.has(tItem.categoryId));
     if (toCopy.length === 0) {
-      showToast(`All ${MONTHS[prevMonth]} bills are already in ${MONTHS[month]}`);
+      showToast(t.toastAllBillsCopied(t.months[prevMonth], t.months[month]));
       return;
     }
 
-    for (const t of toCopy) {
+    for (const item of toCopy) {
       await handleSaveExpense({
         year,
         month,
-        categoryId: t.categoryId,
-        amount: t.amount,
+        categoryId: item.categoryId,
+        amount: item.amount,
         paidBy: 'wallet',
-        isNecessary: t.isNecessary,
+        isNecessary: item.isNecessary,
         date: todayISOForMonth(year, month),
-        note: t.note,
+        note: item.note,
       });
     }
-    showToast(`Copied ${toCopy.length} bill${toCopy.length > 1 ? 's' : ''} from ${MONTHS[prevMonth]}`);
+    showToast(t.toastCopiedBills(toCopy.length, t.months[prevMonth]));
   };
 
   const handleQuickFillBoth = async () => {
@@ -409,7 +421,7 @@ export default function App() {
         who: 'd',
         amount: settings.defaultDeposits.d,
         date,
-        note: 'Monthly deposit',
+        note: t.monthlyDepositDefault,
       });
       added++;
     }
@@ -420,12 +432,12 @@ export default function App() {
         who: 's',
         amount: settings.defaultDeposits.s,
         date,
-        note: 'Monthly deposit',
+        note: t.monthlyDepositDefault,
       });
       added++;
     }
     if (added > 0) {
-      showToast(`Added ${MONTHS[month]} deposits for both`);
+      showToast(t.toastPairDeposited(t.months[month]));
     }
   };
 
@@ -450,6 +462,8 @@ export default function App() {
   if ((isFirebaseConfigured && !user) || (!isFirebaseConfigured && !localAccepted)) {
     return (
       <AuthScreen
+        lang={lang}
+        onChangeLang={handleChangeLang}
         onContinueLocal={() => {
           localStorage.setItem('kakeibo_skip_intro', '1');
           setLocalAccepted(true);
@@ -459,17 +473,17 @@ export default function App() {
   }
 
   const navItems: Array<{ id: TabId; label: string; icon: typeof ReceiptText; badge: number }> = [
-    { id: 'expenses', label: 'Expenses', icon: ReceiptText, badge: 0 },
-    { id: 'wallet', label: 'Wallet', icon: Wallet, badge: 0 },
-    { id: 'debts', label: 'Debts', icon: ArrowLeftRight, badge: unpaidDebtCount },
+    { id: 'expenses', label: t.tabExpenses, icon: ReceiptText, badge: 0 },
+    { id: 'wallet', label: t.tabWallet, icon: Wallet, badge: 0 },
+    { id: 'debts', label: t.tabDebts, icon: ArrowLeftRight, badge: unpaidDebtCount },
   ];
 
   const pageTitle =
     tab === 'expenses'
-      ? 'Monthly Expenses'
+      ? t.pageExpenses
       : tab === 'wallet'
-        ? 'Shared Wallet'
-        : 'Debts & Balances';
+        ? t.pageWallet
+        : t.pageDebts;
 
   return (
     <div className="min-h-dvh ambient-canvas flex flex-col md:flex-row">
@@ -480,7 +494,7 @@ export default function App() {
             <span className="text-lg font-bold text-ink">家</span>
           </div>
           <div>
-            <div className="text-sm font-bold text-ink leading-tight">Kakeibo</div>
+            <div className="text-sm font-bold text-ink leading-tight">{t.appName}</div>
             <div className="text-xs text-ink-soft">
               {settings.names.d} &amp; {settings.names.s}
             </div>
@@ -523,8 +537,12 @@ export default function App() {
             className="w-full py-3 rounded-2xl bg-sage text-white text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add {tab === 'wallet' ? 'Deposit' : tab === 'debts' ? 'Debt' : 'Expense'}
+            {tab === 'wallet' ? t.addDeposit : tab === 'debts' ? t.addDebt : t.addExpense}
           </button>
+
+          <div className="flex justify-center">
+            <LanguageToggle lang={lang} onChange={handleChangeLang} />
+          </div>
 
           <button
             type="button"
@@ -537,7 +555,7 @@ export default function App() {
               ) : (
                 <CloudOff className="w-3.5 h-3.5 text-honey" />
               )}
-              {isFirebaseConfigured ? 'Cloud Synced' : 'Local Mode'}
+              {isFirebaseConfigured ? t.cloudSynced : t.localMode}
             </span>
             <Settings className="w-3.5 h-3.5" />
           </button>
@@ -554,18 +572,21 @@ export default function App() {
                 {settings.names.d} &amp; {settings.names.s}
               </div>
               <h1 className="text-lg sm:text-xl font-bold tracking-tight text-ink truncate">
-                <span className="md:hidden">Kakeibo</span>
+                <span className="md:hidden">{t.appName}</span>
                 <span className="hidden md:inline">{pageTitle}</span>
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
-              <YearPicker year={year} onChange={setYear} />
+            <div className="flex items-center gap-1.5">
+              <div className="md:hidden">
+                <LanguageToggle lang={lang} onChange={handleChangeLang} compact />
+              </div>
+              <YearPicker year={year} lang={lang} onChange={setYear} />
               <button
                 type="button"
-                aria-label="Settings"
+                aria-label={t.settings}
                 onClick={() => setSettingsOpen(true)}
-                className="md:hidden w-9 h-9 rounded-full bg-cream-deep/90 border border-line flex items-center justify-center text-ink-soft hover:text-ink cursor-pointer"
+                className="md:hidden w-8 h-8 rounded-full bg-cream-deep/90 border border-line flex items-center justify-center text-ink-soft hover:text-ink cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -579,9 +600,7 @@ export default function App() {
             <div className="rounded-2xl bg-honey-soft/80 border border-[#F0DFB8] px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-ink-soft">
               <span className="flex items-center gap-1.5 min-w-0">
                 <CloudOff className="w-3.5 h-3.5 text-honey shrink-0" />
-                <span className="truncate">
-                  <strong>Local Mode</strong> — saved in this browser until Firebase keys are added.
-                </span>
+                <span className="truncate">{t.localModeBanner}</span>
               </span>
             </div>
           </div>
@@ -601,6 +620,7 @@ export default function App() {
             <ExpensesTab
               year={year}
               month={month}
+              lang={lang}
               expenses={expenses}
               categories={categories}
               settings={settings}
@@ -614,6 +634,7 @@ export default function App() {
           {tab === 'wallet' && (
             <WalletTab
               year={year}
+              lang={lang}
               contributions={contributions}
               expenses={expenses}
               debts={debts}
@@ -627,6 +648,7 @@ export default function App() {
           {tab === 'debts' && (
             <DebtsTab
               year={year}
+              lang={lang}
               debts={debts}
               settings={settings}
               onAddDebt={(defaultFrom?: PartyId, defaultTo?: PartyId) =>
@@ -681,6 +703,7 @@ export default function App() {
         mode={sheetMode}
         year={year}
         month={month}
+        lang={lang}
         categories={categories}
         settings={settings}
         onClose={() => setSheetMode(null)}
@@ -695,6 +718,8 @@ export default function App() {
       {/* Settings Sheet */}
       <SettingsSheet
         open={settingsOpen}
+        lang={lang}
+        onChangeLang={handleChangeLang}
         settings={settings}
         userEmail={user?.email ?? null}
         onClose={() => setSettingsOpen(false)}
@@ -710,7 +735,8 @@ export default function App() {
         open={Boolean(confirmState)}
         title={confirmState?.title || ''}
         message={confirmState?.message || ''}
-        confirmLabel="Delete"
+        confirmLabel={t.deleteBtn}
+        cancelLabel={t.cancel}
         destructive
         onCancel={() => setConfirmState(null)}
         onConfirm={async () => {

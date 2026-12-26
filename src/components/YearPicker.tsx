@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { STRINGS, type Lang } from '../lib/i18n';
 
 interface Props {
   year: number;
+  lang: Lang;
   onChange: (year: number) => void;
 }
 
-export function YearPicker({ year, onChange }: Props) {
+export function YearPicker({ year, lang, onChange }: Props) {
+  const t = STRINGS[lang];
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -39,7 +42,7 @@ export function YearPicker({ year, onChange }: Props) {
         <button
           type="button"
           onClick={() => onChange(year - 1)}
-          aria-label="Previous year"
+          aria-label={t.prevYear}
           className="w-7 h-7 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper hover:text-ink transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -57,7 +60,7 @@ export function YearPicker({ year, onChange }: Props) {
         <button
           type="button"
           onClick={() => onChange(year + 1)}
-          aria-label="Next year"
+          aria-label={t.nextYear}
           className="w-7 h-7 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper hover:text-ink transition cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
@@ -68,7 +71,7 @@ export function YearPicker({ year, onChange }: Props) {
         <div className="animate-fade-up absolute right-0 top-11 z-40 w-56 rounded-2xl kakeibo-card p-3 space-y-3">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted px-1">
             <Calendar className="w-3.5 h-3.5" />
-            Choose Year
+            {t.chooseYear}
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {quickYears.map((y) => {
@@ -97,7 +100,7 @@ export function YearPicker({ year, onChange }: Props) {
               type="number"
               min={2000}
               max={2100}
-              placeholder="e.g. 2030"
+              placeholder={t.yearPlaceholder}
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleJump()}
@@ -108,7 +111,7 @@ export function YearPicker({ year, onChange }: Props) {
               onClick={handleJump}
               className="shrink-0 px-3 rounded-xl bg-ink text-white text-xs font-semibold cursor-pointer hover:opacity-90"
             >
-              Go
+              {t.go}
             </button>
           </div>
         </div>

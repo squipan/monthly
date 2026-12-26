@@ -3,6 +3,7 @@ interface Props {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -13,6 +14,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   destructive = false,
   onConfirm,
   onCancel,
@@ -38,7 +40,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             className="py-2.5 rounded-2xl bg-cream-deep text-ink text-sm font-medium cursor-pointer hover:opacity-90 transition"
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

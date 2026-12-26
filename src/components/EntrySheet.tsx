@@ -2,10 +2,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Sparkles, Trash2, X } from 'lucide-react';
 import {
   DEBT_DIRECTIONS,
-  MONTHS_FULL,
   PARTY_META,
   todayISOForMonth,
 } from '../constants';
+import {
+  getCategoryChipLabel,
+  getPartyLabel,
+  STRINGS,
+  type Lang,
+} from '../lib/i18n';
 import type {
   Category,
   Contribution,
@@ -22,6 +27,7 @@ interface Props {
   mode: SheetMode | null;
   year: number;
   month: number;
+  lang: Lang;
   categories: Category[];
   settings: HouseholdSettings;
   onClose: () => void;
@@ -46,6 +52,7 @@ export function EntrySheet({
   mode,
   year,
   month,
+  lang,
   categories,
   settings,
   onClose,
@@ -56,6 +63,7 @@ export function EntrySheet({
   onSaveDebt,
   onDeleteDebt,
 }: Props) {
+  const t = STRINGS[lang];
   const [busy, setBusy] = useState(false);
 
   // Expense form state
@@ -104,7 +112,7 @@ export function EntrySheet({
         setWho('d');
         setAmount(String(settings.defaultDeposits.d || ''));
         setDate(todayISOForMonth(year, month));
-        setNote('Monthly deposit');
+        setNote(t.monthlyDepositDefault);
       }
     } else if (mode.type === 'debt') {
       if (mode.item) {
@@ -200,21 +208,21 @@ export function EntrySheet({
     }
   };
 
-  const partyLabel = (id: PartyId) => settings.names[id];
+  const partyLabel = (id: PartyId) => getPartyLabel(id, settings.names, lang);
 
   const isEditing = Boolean(mode.item);
   const title =
     mode.type === 'expense'
       ? isEditing
-        ? 'Edit Expense'
-        : `Add Expense · ${MONTHS_FULL[month]}`
+        ? t.editExpense
+        : t.addExpenseTitle(t.monthsFull[month])
       : mode.type === 'contribution'
         ? isEditing
-          ? 'Edit Deposit'
-          : 'Add Wallet Deposit'
+          ? t.editDeposit
+          : t.addDepositTitle
         : isEditing
-          ? 'Edit Debt'
-          : 'Add Debt';
+          ? t.editDebt
+          : t.addDebtTitle;
 
   const willAutoDebt =
     mode.type === 'expense' && paidBy !== 'wallet' && isNecessary;
@@ -268,7 +276,7 @@ export function EntrySheet({
           {/* Amount Hero Input */}
           <div className="rounded-3xl bg-cream border border-line px-4 py-3.5 text-center">
             <label className="text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
-              Amount (JPY)
+              {t.amountJpy}
             </label>
             <div className="flex items-center justify-center gap-1 mt-1">
               <span className="text-2xl font-semibold text-ink-muted">¥</span>
@@ -291,7 +299,7 @@ export function EntrySheet({
           {mode.type === 'expense' && (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-ink-soft">Category</label>
+                <label className="text-xs font-semibold text-ink-soft">{t.category}</label>
                 <div className="grid grid-cols-4 gap-2">
                   {categories.map((cat) => {
                     const selected = cat.id === categoryId;
@@ -308,7 +316,7 @@ export function EntrySheet({
                       >
                         <CategoryIcon category={cat} size="sm" />
                         <span className="text-[11px] font-medium text-ink leading-tight text-center line-clamp-1 w-full">
-                          {cat.name.split(' ')[0]}
+                          {getCategoryChipLabel(cat, lang)}
                         </span>
                       </button>
                     );
@@ -317,7 +325,7 @@ export function EntrySheet({
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-ink-soft">Paid by</label>
+                <label className="text-xs font-semibold text-ink-soft">{t.paidBy}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(['wallet', 'd', 's'] as PartyId[]).map((p) => {
                     const selected = paidBy === p;
@@ -355,10 +363,10 @@ export function EntrySheet({
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-xs font-semibold text-ink">
-                        Necessary household expense
+                        {t.necessaryTitle}
                       </div>
                       <div className="text-[11px] text-ink-soft mt-0.5">
-                        Auto-records a {partyLabel('wallet')} → {partyLabel(paidBy)} debt
+                        {t.necessarySub(partyLabel('wallet'), partyLabel(paidBy))}
                       </div>
                     </div>
                     <button
@@ -380,7 +388,7 @@ export function EntrySheet({
                   {willAutoDebt && (
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-iris bg-iris-soft rounded-xl px-2.5 py-1.5">
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      Will add <strong>{partyLabel('wallet')} → {partyLabel(paidBy)}</strong> debt automatically
+                      {t.autoDebtHint(partyLabel('wallet'), partyLabel(paidBy))}
                     </div>
                   )}
                 </div>
@@ -391,7 +399,7 @@ export function EntrySheet({
           {/* CONTRIBUTION FIELDS */}
           {mode.type === 'contribution' && (
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-ink-soft">Who contributed?</label>
+              <label className="text-xs font-semibold text-ink-soft">{t.whoContributed}</label>
               <div className="grid grid-cols-2 gap-2.5">
                 {(['d', 's'] as PersonId[]).map((p) => {
                   const selected = who === p;
@@ -419,7 +427,7 @@ export function EntrySheet({
                       <span>{partyLabel(p)}</span>
                       {settings.defaultDeposits[p] > 0 && (
                         <span className="text-[11px] opacity-75 tabular-nums font-normal">
-                          Usually ¥{settings.defaultDeposits[p].toLocaleString('en-US')}
+                          {t.usuallyAmount(`¥${settings.defaultDeposits[p].toLocaleString('en-US')}`)}
                         </span>
                       )}
                     </button>
@@ -433,7 +441,7 @@ export function EntrySheet({
           {mode.type === 'debt' && (
             <div className="space-y-2">
               <label className="text-xs font-semibold text-ink-soft">
-                Who owes whom?
+                {t.whoOwesWhom}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {DEBT_DIRECTIONS.map((dir) => {
@@ -461,7 +469,7 @@ export function EntrySheet({
               </div>
               {mode.item?.sourceExpenseId && (
                 <p className="text-[11px] text-ink-muted px-1">
-                  Linked to an out-of-pocket expense. Edit the expense to update the amount.
+                  {t.linkedExpenseHint}
                 </p>
               )}
             </div>
@@ -470,7 +478,7 @@ export function EntrySheet({
           {/* Date + Note */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">Date</span>
+              <span className="text-xs font-semibold text-ink-soft">{t.date}</span>
               <input
                 type="date"
                 required
@@ -480,15 +488,15 @@ export function EntrySheet({
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">Note</span>
+              <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
               <input
                 type="text"
                 placeholder={
                   mode.type === 'expense'
-                    ? 'e.g. Dog food, Costco'
+                    ? t.notePlaceholderExpense
                     : mode.type === 'contribution'
-                      ? 'Monthly deposit'
-                      : 'e.g. Covered lunch'
+                      ? t.notePlaceholderDeposit
+                      : t.notePlaceholderDebt
                 }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -504,14 +512,14 @@ export function EntrySheet({
               className="w-full py-3.5 rounded-2xl bg-sage text-white text-sm font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
             >
               {busy
-                ? 'Saving...'
+                ? t.saving
                 : isEditing
-                  ? 'Save Changes'
+                  ? t.saveChanges
                   : mode.type === 'expense'
-                    ? 'Add Expense'
+                    ? t.addExpense
                     : mode.type === 'contribution'
-                      ? 'Add Deposit'
-                      : 'Add Debt'}
+                      ? t.addDeposit
+                      : t.addDebt}
             </button>
           </div>
         </div>

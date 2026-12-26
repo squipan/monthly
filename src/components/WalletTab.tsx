@@ -1,11 +1,13 @@
 import { Plus, Wallet } from 'lucide-react';
-import { formatYen, MONTHS, MONTHS_JP, PARTY_META } from '../constants';
+import { formatYen, PARTY_META } from '../constants';
 import { computeWalletSummary } from '../lib/finance';
+import { getPartyLabel, STRINGS, type Lang } from '../lib/i18n';
 import type { Contribution, Debt, Expense, HouseholdSettings } from '../types';
 import { PartyPill } from './PartyPill';
 
 interface Props {
   year: number;
+  lang: Lang;
   contributions: Contribution[];
   expenses: Expense[];
   debts: Debt[];
@@ -17,6 +19,7 @@ interface Props {
 
 export function WalletTab({
   year,
+  lang,
   contributions,
   expenses,
   debts,
@@ -25,6 +28,8 @@ export function WalletTab({
   onEditContribution,
   onQuickFillBoth,
 }: Props) {
+  const t = STRINGS[lang];
+  const walletName = getPartyLabel('wallet', settings.names, lang);
   const summary = computeWalletSummary(contributions, expenses, debts, year);
   const yearContribs = contributions
     .filter((c) => c.year === year)
@@ -54,7 +59,7 @@ export function WalletTab({
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-ink-soft">
-              {settings.names.wallet} Balance · {year}
+              {t.walletBalanceTitle(walletName, year)}
             </div>
             <div
               className={`text-3xl sm:text-4xl font-bold tracking-tight tabular-nums mt-1 ${
@@ -65,7 +70,7 @@ export function WalletTab({
             </div>
             {summary.cumulativeBalance !== summary.balance && (
               <div className="text-[11px] text-ink-muted mt-1 tabular-nums">
-                Cumulative through {year}: {formatYen(summary.cumulativeBalance)}
+                {t.cumulativeThrough(year, formatYen(summary.cumulativeBalance))}
               </div>
             )}
           </div>
@@ -78,7 +83,7 @@ export function WalletTab({
         <div className="grid grid-cols-3 gap-2 pt-1">
           <div className="rounded-2xl bg-paper/80 border border-line/80 p-2.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              Deposits
+              {t.statDeposits}
             </div>
             <div className="text-xs sm:text-sm font-bold tabular-nums text-ink mt-0.5">
               {formatYen(summary.totalContributions)}
@@ -86,7 +91,7 @@ export function WalletTab({
           </div>
           <div className="rounded-2xl bg-paper/80 border border-line/80 p-2.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              Wallet bills
+              {t.statWalletBills}
             </div>
             <div className="text-xs sm:text-sm font-bold tabular-nums text-ink mt-0.5">
               {formatYen(summary.walletExpenses)}
@@ -94,7 +99,7 @@ export function WalletTab({
           </div>
           <div className="rounded-2xl bg-paper/80 border border-line/80 p-2.5">
             <div className="text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-              Settled
+              {t.statSettled}
             </div>
             <div className="text-xs sm:text-sm font-bold tabular-nums text-ink mt-0.5">
               {formatYen(summary.settledInFromPeople - summary.settledOutToPeople)}
@@ -138,7 +143,7 @@ export function WalletTab({
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Contributions ({yearContribs.length})
+          {t.contributionsCount(yearContribs.length)}
         </h3>
         <div className="flex items-center gap-2">
           {hasDefaults && (
@@ -147,7 +152,7 @@ export function WalletTab({
               onClick={onQuickFillBoth}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cream-deep text-ink-soft text-xs font-medium hover:text-ink transition cursor-pointer"
             >
-              + Quick pair deposit
+              {t.quickPairDeposit}
             </button>
           )}
           <button
@@ -156,7 +161,7 @@ export function WalletTab({
             className="hidden sm:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-sage text-white text-xs font-semibold hover:opacity-95 transition cursor-pointer shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Deposit
+            {t.addDeposit}
           </button>
         </div>
       </div>
@@ -168,11 +173,9 @@ export function WalletTab({
             <Wallet className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-ink">
-              No wallet deposits in {year} yet
-            </p>
+            <p className="text-sm font-semibold text-ink">{t.emptyWalletTitle(year)}</p>
             <p className="text-xs text-ink-soft max-w-xs mx-auto">
-              Record {settings.names.d}&apos;s and {settings.names.s}&apos;s monthly contributions to track your shared pool.
+              {t.emptyWalletBody(settings.names.d, settings.names.s)}
             </p>
           </div>
           <button
@@ -181,7 +184,7 @@ export function WalletTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage text-white text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add First Deposit
+            {t.addFirstDeposit}
           </button>
         </div>
       ) : (
@@ -196,8 +199,7 @@ export function WalletTab({
               >
                 <div className="px-4 py-2.5 bg-cream/60 border-b border-line flex items-center justify-between">
                   <div className="text-xs font-semibold text-ink">
-                    {MONTHS[m]} {year}{' '}
-                    <span className="font-normal text-ink-muted">{MONTHS_JP[m]}</span>
+                    {lang === 'ja' ? `${year}年 ${t.months[m]}` : `${t.months[m]} ${year}`}
                   </div>
                   <div className="text-xs font-bold tabular-nums text-ink">
                     {formatYen(mTotal)}
@@ -214,7 +216,7 @@ export function WalletTab({
                       <div className="flex items-center gap-2.5 min-w-0">
                         <PartyPill party={c.who} label={settings.names[c.who]} />
                         <span className="text-xs text-ink-soft truncate">
-                          {c.note || 'Monthly deposit'}
+                          {c.note || t.monthlyDepositDefault}
                         </span>
                       </div>
                       <div className="text-right shrink-0">

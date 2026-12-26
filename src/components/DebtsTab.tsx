@@ -1,10 +1,12 @@
 import { ArrowRight, Check, Info, Plus, Sparkles } from 'lucide-react';
 import { formatYen, PARTY_META } from '../constants';
 import { computePairNet, getDebtViewForYear } from '../lib/finance';
+import { getPartyLabel, STRINGS, type Lang } from '../lib/i18n';
 import type { Debt, HouseholdSettings, PartyId } from '../types';
 
 interface Props {
   year: number;
+  lang: Lang;
   debts: Debt[];
   settings: HouseholdSettings;
   onAddDebt: (defaultFrom?: PartyId, defaultTo?: PartyId) => void;
@@ -14,12 +16,15 @@ interface Props {
 
 export function DebtsTab({
   year,
+  lang,
   debts,
   settings,
   onAddDebt,
   onEditDebt,
   onToggleSettle,
 }: Props) {
+  const t = STRINGS[lang];
+  const pLabel = (id: PartyId) => getPartyLabel(id, settings.names, lang);
   const { carriedUnpaid, carriedSettledHere, own, activeUpToYear } =
     getDebtViewForYear(debts, year);
 
@@ -37,12 +42,7 @@ export function DebtsTab({
       {carriedUnpaid.length > 0 && (
         <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] px-4 py-3 flex items-start gap-2.5 text-xs text-ink">
           <Info className="w-4 h-4 text-honey shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            <strong>
-              {carriedUnpaid.length} unpaid debt{carriedUnpaid.length > 1 ? 's' : ''}
-            </strong>{' '}
-            carried over from previous year(s). Mark them settled anytime once paid back.
-          </p>
+          <p className="leading-relaxed">{t.carryOverNotice(carriedUnpaid.length)}</p>
         </div>
       )}
 
@@ -65,11 +65,11 @@ export function DebtsTab({
             >
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-soft">
                 <span style={{ color: abs === 0 ? undefined : fromMeta.color }}>
-                  {settings.names[from]}
+                  {pLabel(from)}
                 </span>
                 <ArrowRight className="w-3 h-3 text-ink-muted" />
                 <span style={{ color: abs === 0 ? undefined : toMeta.color }}>
-                  {settings.names[to]}
+                  {pLabel(to)}
                 </span>
               </div>
               <div
@@ -80,9 +80,7 @@ export function DebtsTab({
                 {abs === 0 ? '¥0' : formatYen(abs)}
               </div>
               <div className="text-[11px] text-ink-muted">
-                {abs === 0
-                  ? 'All clear'
-                  : `${settings.names[from]} owes ${settings.names[to]}`}
+                {abs === 0 ? t.allClear : t.owes(pLabel(from), pLabel(to))}
               </div>
             </button>
           );
@@ -92,7 +90,7 @@ export function DebtsTab({
       {/* Section Header */}
       <div className="flex items-center justify-between px-0.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Debt Ledger ({displayDebts.length})
+          {t.debtLedgerCount(displayDebts.length)}
         </h3>
         <button
           type="button"
@@ -100,7 +98,7 @@ export function DebtsTab({
           className="hidden sm:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-sage text-white text-xs font-semibold hover:opacity-95 transition cursor-pointer shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
-          Add Debt
+          {t.addDebt}
         </button>
       </div>
 
@@ -111,11 +109,9 @@ export function DebtsTab({
             <Sparkles className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-ink">
-              Completely clear in {year}
-            </p>
+            <p className="text-sm font-semibold text-ink">{t.emptyDebtsTitle(year)}</p>
             <p className="text-xs text-ink-soft max-w-xs mx-auto">
-              Zero unpaid debts between {settings.names.d}, {settings.names.s}, and {settings.names.wallet}. Any unpaid debts carry over to {year + 1}.
+              {t.emptyDebtsBody(pLabel('d'), pLabel('s'), pLabel('wallet'), year + 1)}
             </p>
           </div>
           <button
@@ -124,7 +120,7 @@ export function DebtsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage text-white text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Debt
+            {t.addDebt}
           </button>
         </div>
       ) : (
@@ -143,7 +139,7 @@ export function DebtsTab({
                 <button
                   type="button"
                   onClick={() => onToggleSettle(debt)}
-                  aria-label={debt.settled ? 'Mark unpaid' : 'Mark settled'}
+                  aria-label={debt.settled ? t.markUnpaid : t.markSettled}
                   className={`w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
                     debt.settled
                       ? 'bg-sage border-sage text-white'
@@ -166,25 +162,25 @@ export function DebtsTab({
                       }`}
                     >
                       <span style={debt.settled ? undefined : { color: fromMeta.color }}>
-                        {settings.names[debt.from]}
+                        {pLabel(debt.from)}
                       </span>
                       <ArrowRight className="w-3 h-3 text-ink-muted" />
-                      <span>{settings.names[debt.to]}</span>
+                      <span>{pLabel(debt.to)}</span>
                     </span>
 
                     {isCarried && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-honey-soft text-honey">
-                        From {debt.year}
+                        {t.fromYear(debt.year)}
                       </span>
                     )}
                     {debt.sourceExpenseId && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-iris-soft text-iris">
-                        Auto bill
+                        {t.autoBill}
                       </span>
                     )}
                   </div>
                   <div className="text-xs text-ink-soft truncate mt-0.5">
-                    {debt.note || 'Shared balance'} · {debt.date}
+                    {debt.note || t.sharedBalanceFallback} · {debt.date}
                   </div>
                 </button>
 
@@ -198,7 +194,7 @@ export function DebtsTab({
                     {formatYen(debt.amount)}
                   </div>
                   <div className="text-[10px] font-medium text-ink-muted mt-0.5">
-                    {debt.settled ? 'Settled' : 'Unpaid'}
+                    {debt.settled ? t.settled : t.unpaid}
                   </div>
                 </div>
               </div>

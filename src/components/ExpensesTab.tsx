@@ -1,11 +1,19 @@
 import { Copy, Plus, Sparkles } from 'lucide-react';
-import { formatYen, MONTHS, MONTHS_JP, PARTY_META } from '../constants';
+import { formatYen, PARTY_META } from '../constants';
+import {
+  getCategoryChipLabel,
+  getCategoryLabel,
+  getPartyLabel,
+  STRINGS,
+  type Lang,
+} from '../lib/i18n';
 import type { Category, Expense, HouseholdSettings } from '../types';
 import { CategoryIcon } from './CategoryIcon';
 
 interface Props {
   year: number;
   month: number;
+  lang: Lang;
   expenses: Expense[];
   categories: Category[];
   settings: HouseholdSettings;
@@ -18,6 +26,7 @@ interface Props {
 export function ExpensesTab({
   year,
   month,
+  lang,
   expenses,
   categories,
   settings,
@@ -26,6 +35,7 @@ export function ExpensesTab({
   onEditExpense,
   onCopyPreviousMonth,
 }: Props) {
+  const t = STRINGS[lang];
   const monthExpenses = expenses
     .filter((e) => e.year === year && e.month === month)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
@@ -65,7 +75,7 @@ export function ExpensesTab({
     <div className="animate-fade-up space-y-5">
       {/* Month Pills */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
-        {MONTHS.map((label, idx) => {
+        {t.months.map((label, idx) => {
           const active = idx === month;
           const hasData = activeMonths.has(idx);
           return (
@@ -93,15 +103,14 @@ export function ExpensesTab({
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-ink-soft flex items-center gap-1.5">
-              <span>{MONTHS[month]} {year}</span>
-              <span className="text-ink-muted">· {MONTHS_JP[month]}</span>
+              <span>{lang === 'ja' ? `${year}年 ${t.months[month]}` : `${t.months[month]} ${year}`}</span>
             </div>
             <div className="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums text-ink mt-1">
               {formatYen(monthTotal)}
             </div>
           </div>
           <div className="text-right shrink-0">
-            <div className="text-[11px] font-medium text-ink-muted">{year} Total</div>
+            <div className="text-[11px] font-medium text-ink-muted">{t.yearTotal(year)}</div>
             <div className="text-sm font-semibold tabular-nums text-ink-soft mt-0.5">
               {formatYen(yearTotal)}
             </div>
@@ -120,7 +129,7 @@ export function ExpensesTab({
                     width: `${Math.max(4, Math.round((total / monthTotal) * 100))}%`,
                     backgroundColor: cat.color,
                   }}
-                  title={`${cat.name}: ${formatYen(total)}`}
+                  title={`${getCategoryLabel(cat, lang)}: ${formatYen(total)}`}
                 />
               ))}
             </div>
@@ -134,7 +143,7 @@ export function ExpensesTab({
                     className="w-2 h-2 rounded-full"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <span>{cat.name.split(' ')[0]}</span>
+                  <span>{getCategoryChipLabel(cat, lang)}</span>
                   <span className="font-semibold text-ink tabular-nums">
                     {formatYen(total)}
                   </span>
@@ -145,9 +154,7 @@ export function ExpensesTab({
         ) : (
           <div className="flex items-center gap-2 text-xs text-ink-muted bg-cream/80 rounded-2xl px-3.5 py-2.5 border border-line/70">
             <Sparkles className="w-3.5 h-3.5 text-sage shrink-0" />
-            <span>
-              A fresh page for {MONTHS[month]}. Log groceries, utilities, or Eve&apos;s supplies anytime.
-            </span>
+            <span>{t.freshPage(t.months[month])}</span>
           </div>
         )}
       </div>
@@ -155,7 +162,7 @@ export function ExpensesTab({
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Expenses ({monthExpenses.length})
+          {t.expensesCount(monthExpenses.length)}
         </h3>
         <div className="flex items-center gap-2">
           {hasPrevRecurring && (
@@ -165,7 +172,7 @@ export function ExpensesTab({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cream-deep text-ink-soft text-xs font-medium hover:text-ink transition cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
-              Copy {MONTHS[prevMonth]} bills
+              {t.copyBills(t.months[prevMonth])}
             </button>
           )}
           <button
@@ -174,7 +181,7 @@ export function ExpensesTab({
             className="hidden sm:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-sage text-white text-xs font-semibold hover:opacity-95 transition cursor-pointer shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Expense
+            {t.addExpense}
           </button>
         </div>
       </div>
@@ -187,11 +194,9 @@ export function ExpensesTab({
           </div>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-ink">
-              Nothing recorded for {MONTHS[month]} {year}
+              {t.emptyExpensesTitle(t.months[month], year)}
             </p>
-            <p className="text-xs text-ink-soft max-w-xs mx-auto">
-              Tap <strong>+</strong> to add electricity, water, internet, groceries, or Eve&apos;s necessities.
-            </p>
+            <p className="text-xs text-ink-soft max-w-xs mx-auto">{t.emptyExpensesBody}</p>
           </div>
           <button
             type="button"
@@ -199,7 +204,7 @@ export function ExpensesTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sage text-white text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add First Expense
+            {t.addFirstExpense}
           </button>
         </div>
       ) : (
@@ -220,7 +225,7 @@ export function ExpensesTab({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-sm font-semibold text-ink truncate">
-                      {cat.name}
+                      {getCategoryLabel(cat, lang)}
                     </span>
                     {showDebtTag && (
                       <span
@@ -230,12 +235,12 @@ export function ExpensesTab({
                           color: payerMeta.color,
                         }}
                       >
-                        Wallet debt
+                        {t.walletDebtBadge}
                       </span>
                     )}
                   </div>
                   <div className="text-xs text-ink-soft truncate mt-0.5">
-                    {item.note || cat.jp || 'Shared expense'} · {settings.names[item.paidBy]}
+                    {item.note || (lang === 'en' ? cat.jp : cat.name) || t.sharedExpenseFallback} · {getPartyLabel(item.paidBy, settings.names, lang)}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
