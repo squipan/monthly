@@ -24,7 +24,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { DEFAULT_SETTINGS, makeId } from '../constants';
-import type { Contribution, Debt, Expense, HouseholdSettings } from '../types';
+import type { Contribution, Debt, Expense, HouseholdSettings, RakutenEntry } from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
@@ -117,12 +117,12 @@ export async function logoutFirebase(): Promise<void> {
   await signOut(auth);
 }
 
-function householdCol(name: 'expenses' | 'contributions' | 'debts') {
+function householdCol(name: 'expenses' | 'contributions' | 'debts' | 'rakuten') {
   if (!db) throw new Error('Firestore not initialized.');
   return collection(db, 'households', HOUSEHOLD_ID, name);
 }
 
-function householdDoc(name: 'expenses' | 'contributions' | 'debts', id: string) {
+function householdDoc(name: 'expenses' | 'contributions' | 'debts' | 'rakuten', id: string) {
   if (!db) throw new Error('Firestore not initialized.');
   return doc(db, 'households', HOUSEHOLD_ID, name, id);
 }
@@ -136,6 +136,7 @@ export function subscribeHouseholdData(handlers: {
   onExpenses: (items: Expense[]) => void;
   onContributions: (items: Contribution[]) => void;
   onDebts: (items: Debt[]) => void;
+  onRakuten: (items: RakutenEntry[]) => void;
   onSettings: (settings: HouseholdSettings) => void;
   onError: (err: Error) => void;
 }): () => void {
@@ -169,6 +170,18 @@ export function subscribeHouseholdData(handlers: {
   );
 
   const unsub4 = onSnapshot(
+    householdCol('rakuten'),
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<RakutenEntry, 'id'>),
+      }));
+      handlers.onRakuten(items);
+    },
+    (err) => handlers.onError(err),
+  );
+
+  const unsub5 = onSnapshot(
     settingsDoc(),
     (snap) => {
       if (snap.exists()) {
@@ -193,6 +206,7 @@ export function subscribeHouseholdData(handlers: {
     unsub2();
     unsub3();
     unsub4();
+    unsub5();
   };
 }
 
@@ -329,6 +343,29 @@ export async function fbToggleDebtSettled(debt: Debt, currentYear: number): Prom
 
 export async function fbDeleteDebt(id: string): Promise<void> {
   await deleteDoc(householdDoc('debts', id));
+}
+
+export async function fbSaveRakuten(
+  year: number,
+  month: number,
+  amount: number,
+  note: string,
+  userEmail: string,
+): Promise<void> {
+  const id = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const payload: Omit<RakutenEntry, 'id'> = {
+    year,
+    month,
+    amount,
+    note: note.trim(),
+    updatedAt: Date.now(),
+    updatedBy: userEmail,
+  };
+  await setDoc(householdDoc('rakuten', id), payload);
+}
+
+export async function fbDeleteRakuten(id: string): Promise<void> {
+  await deleteDoc(householdDoc('rakuten', id));
 }
 
 export async function fbSaveSettings(settings: HouseholdSettings): Promise<void> {

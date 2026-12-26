@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   Cloud,
   CloudOff,
+  CreditCard,
   Plus,
   ReceiptText,
   Settings,
@@ -29,9 +30,11 @@ import {
   fbDeleteContribution,
   fbDeleteDebt,
   fbDeleteExpense,
+  fbDeleteRakuten,
   fbSaveContribution,
   fbSaveDebt,
   fbSaveExpenseWithDebt,
+  fbSaveRakuten,
   fbSaveSettings,
   fbToggleDebtSettled,
   isEmailAllowed,
@@ -47,6 +50,7 @@ import type {
   Expense,
   HouseholdSettings,
   PartyId,
+  RakutenEntry,
   SheetMode,
   TabId,
 } from './types';
@@ -56,6 +60,7 @@ import { DebtsTab } from './components/DebtsTab';
 import { EntrySheet } from './components/EntrySheet';
 import { ExpensesTab } from './components/ExpensesTab';
 import { LanguageToggle } from './components/LanguageToggle';
+import { RakutenTab } from './components/RakutenTab';
 import { SettingsSheet } from './components/SettingsSheet';
 import { WalletTab } from './components/WalletTab';
 import { YearPicker } from './components/YearPicker';
@@ -78,6 +83,7 @@ export default function App() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
+  const [rakuten, setRakuten] = useState<RakutenEntry[]>([]);
   const [settings, setSettings] = useState<HouseholdSettings>(DEFAULT_SETTINGS);
   const [dataError, setDataError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -132,6 +138,7 @@ export default function App() {
         onExpenses: setExpenses,
         onContributions: setContributions,
         onDebts: setDebts,
+        onRakuten: setRakuten,
         onSettings: setSettings,
         onError: (err) => setDataError(err.message),
       });
@@ -140,6 +147,7 @@ export default function App() {
       setExpenses(snap.expenses);
       setContributions(snap.contributions);
       setDebts(snap.debts);
+      setRakuten(snap.rakuten);
       setSettings(snap.settings);
     }
   }, [user]);
@@ -148,8 +156,8 @@ export default function App() {
   useEffect(() => {
     if (isFirebaseConfigured) return;
     if (!localAccepted) return;
-    saveLocalData({ expenses, contributions, debts, settings });
-  }, [expenses, contributions, debts, settings, localAccepted]);
+    saveLocalData({ expenses, contributions, debts, rakuten, settings });
+  }, [expenses, contributions, debts, rakuten, settings, localAccepted]);
 
   const categories = useMemo(
     () => [...DEFAULT_CATEGORIES, ...settings.customCategories],
@@ -369,6 +377,48 @@ export default function App() {
     });
   };
 
+  const handleSaveRakuten = async (
+    targetYear: number,
+    targetMonth: number,
+    amount: number,
+    note: string,
+  ) => {
+    if (isFirebaseConfigured) {
+      await fbSaveRakuten(targetYear, targetMonth, amount, note, actorEmail);
+    } else {
+      const id = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+      const saved: RakutenEntry = {
+        id,
+        year: targetYear,
+        month: targetMonth,
+        amount,
+        note: note.trim(),
+        updatedAt: Date.now(),
+        updatedBy: actorEmail,
+      };
+      setRakuten((prev) => {
+        const exists = prev.some((r) => r.id === id);
+        return exists ? prev.map((r) => (r.id === id ? saved : r)) : [...prev, saved];
+      });
+    }
+    showToast(t.toastRakutenSaved);
+  };
+
+  const handleDeleteRakuten = (entry: RakutenEntry) => {
+    setConfirmState({
+      title: t.delRakutenTitle,
+      message: t.delRakutenMsg(t.monthsFull[entry.month], entry.year),
+      action: async () => {
+        if (isFirebaseConfigured) {
+          await fbDeleteRakuten(entry.id);
+        } else {
+          setRakuten((prev) => prev.filter((r) => r.id !== entry.id));
+        }
+        showToast(t.toastRakutenDeleted);
+      },
+    });
+  };
+
   const handleSaveSettings = async (next: HouseholdSettings) => {
     if (isFirebaseConfigured) {
       await fbSaveSettings(next);
@@ -443,8 +493,11 @@ export default function App() {
 
   const openQuickAdd = () => {
     if (tab === 'wallet') setSheetMode({ type: 'contribution' });
-    else if (tab === 'debts') setSheetMode({ type: 'debt' });
-    else setSheetMode({ type: 'expense' });
+    else if (tab === 'debts') setSheetMode({ type: 'debt', defaultFrom: 'wallet', defaultTo: 's' });
+    else if (tab === 'rakuten') {
+      const existing = rakuten.find((r) => r.year === year && r.month === month);
+      setSheetMode({ type: 'rakuten', month, item: existing });
+    } else setSheetMode({ type: 'expense' });
   };
 
   // Loading state
@@ -476,6 +529,7 @@ export default function App() {
     { id: 'expenses', label: t.tabExpenses, icon: ReceiptText, badge: 0 },
     { id: 'wallet', label: t.tabWallet, icon: Wallet, badge: 0 },
     { id: 'debts', label: t.tabDebts, icon: ArrowLeftRight, badge: unpaidDebtCount },
+    { id: 'rakuten', label: t.tabRakuten, icon: CreditCard, badge: 0 },
   ];
 
   const pageTitle =
@@ -483,7 +537,9 @@ export default function App() {
       ? t.pageExpenses
       : tab === 'wallet'
         ? t.pageWallet
-        : t.pageDebts;
+        : tab === 'rakuten'
+          ? t.pageRakuten
+          : t.pageDebts;
 
   return (
     <div className="min-h-dvh ambient-canvas flex flex-col md:flex-row">
@@ -537,7 +593,13 @@ export default function App() {
             className="w-full py-3 rounded-2xl bg-sage text-white text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm hover:opacity-95 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            {tab === 'wallet' ? t.addDeposit : tab === 'debts' ? t.addDebt : t.addExpense}
+            {tab === 'wallet'
+              ? t.addDeposit
+              : tab === 'debts'
+                ? t.addDebt
+                : tab === 'rakuten'
+                  ? t.addRakuten
+                  : t.addExpense}
           </button>
 
           <div className="flex justify-center">
@@ -658,12 +720,21 @@ export default function App() {
               onToggleSettle={handleToggleDebtSettled}
             />
           )}
+
+          {tab === 'rakuten' && (
+            <RakutenTab
+              year={year}
+              lang={lang}
+              entries={rakuten}
+              onEditMonth={(m, item) => setSheetMode({ type: 'rakuten', month: m, item })}
+            />
+          )}
         </main>
       </div>
 
       {/* Mobile iPhone Frosted Bottom Tab Bar */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 ios-glass border-t border-line/80 pb-safe">
-        <div className="px-4 pt-2 flex items-center justify-around max-w-md mx-auto">
+        <div className="px-2 pt-2 flex items-center justify-around max-w-md mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -672,14 +743,14 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl transition cursor-pointer ${
+                className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-2xl transition cursor-pointer min-w-[54px] ${
                   active ? 'text-sage' : 'text-ink-muted'
                 }`}
               >
-                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.25 : 1.75} />
-                <span className="text-[11px] font-medium">{item.label}</span>
+                <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.25 : 1.75} />
+                <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
                 {item.badge > 0 && (
-                  <span className="absolute -top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-peach text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-peach text-white text-[10px] font-bold flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
@@ -690,10 +761,10 @@ export default function App() {
           <button
             type="button"
             onClick={openQuickAdd}
-            aria-label="Add entry"
-            className="w-12 h-12 rounded-[18px] bg-sage text-white flex items-center justify-center shadow-md shadow-sage/25 active:scale-95 transition cursor-pointer"
+            aria-label={t.addEntry}
+            className="w-11 h-11 rounded-[16px] bg-sage text-white flex items-center justify-center shadow-md shadow-sage/25 active:scale-95 transition cursor-pointer shrink-0 ml-1"
           >
-            <Plus className="w-6 h-6" strokeWidth={2.25} />
+            <Plus className="w-5 h-5" strokeWidth={2.25} />
           </button>
         </div>
       </nav>
@@ -713,6 +784,8 @@ export default function App() {
         onDeleteContribution={handleDeleteContribution}
         onSaveDebt={handleSaveDebt}
         onDeleteDebt={handleDeleteDebt}
+        onSaveRakuten={handleSaveRakuten}
+        onDeleteRakuten={handleDeleteRakuten}
       />
 
       {/* Settings Sheet */}

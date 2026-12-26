@@ -19,6 +19,7 @@ import type {
   HouseholdSettings,
   PartyId,
   PersonId,
+  RakutenEntry,
   SheetMode,
 } from '../types';
 import { CategoryIcon } from './CategoryIcon';
@@ -46,6 +47,8 @@ interface Props {
     existing?: Debt,
   ) => Promise<void>;
   onDeleteDebt: (debt: Debt) => void;
+  onSaveRakuten: (year: number, month: number, amount: number, note: string) => Promise<void>;
+  onDeleteRakuten: (entry: RakutenEntry) => void;
 }
 
 export function EntrySheet({
@@ -62,6 +65,8 @@ export function EntrySheet({
   onDeleteContribution,
   onSaveDebt,
   onDeleteDebt,
+  onSaveRakuten,
+  onDeleteRakuten,
 }: Props) {
   const t = STRINGS[lang];
   const [busy, setBusy] = useState(false);
@@ -77,9 +82,9 @@ export function EntrySheet({
   // Contribution form state
   const [who, setWho] = useState<PersonId>('d');
 
-  // Debt form state
+  // Debt form state (default: Wallet → S)
   const [from, setFrom] = useState<PartyId>('wallet');
-  const [to, setTo] = useState<PartyId>('d');
+  const [to, setTo] = useState<PartyId>('s');
 
   useEffect(() => {
     if (!mode) return;
@@ -123,11 +128,14 @@ export function EntrySheet({
         setNote(mode.item.note);
       } else {
         setFrom(mode.defaultFrom || 'wallet');
-        setTo(mode.defaultTo || 'd');
+        setTo(mode.defaultTo || 's');
         setAmount('');
         setDate(todayISOForMonth(year, month));
         setNote('');
       }
+    } else if (mode.type === 'rakuten') {
+      setAmount(mode.item && mode.item.amount > 0 ? String(mode.item.amount) : '');
+      setNote(mode.item?.note || '');
     }
   }, [mode, year, month, categories, settings.defaultDeposits]);
 
@@ -189,7 +197,7 @@ export function EntrySheet({
           },
           mode.item,
         );
-      } else {
+      } else if (mode.type === 'debt') {
         await onSaveDebt(
           {
             year: parts.year,
@@ -201,6 +209,8 @@ export function EntrySheet({
           },
           mode.item,
         );
+      } else {
+        await onSaveRakuten(year, mode.month, numericAmount, note);
       }
       onClose();
     } finally {
@@ -220,9 +230,11 @@ export function EntrySheet({
         ? isEditing
           ? t.editDeposit
           : t.addDepositTitle
-        : isEditing
-          ? t.editDebt
-          : t.addDebtTitle;
+        : mode.type === 'rakuten'
+          ? t.rakutenSheetTitle(t.monthsFull[mode.month], year)
+          : isEditing
+            ? t.editDebt
+            : t.addDebtTitle;
 
   const willAutoDebt =
     mode.type === 'expense' && paidBy !== 'wallet' && isNecessary;
@@ -255,6 +267,7 @@ export function EntrySheet({
                   if (mode.type === 'expense' && mode.item) onDeleteExpense(mode.item);
                   if (mode.type === 'contribution' && mode.item) onDeleteContribution(mode.item);
                   if (mode.type === 'debt' && mode.item) onDeleteDebt(mode.item);
+                  if (mode.type === 'rakuten' && mode.item) onDeleteRakuten(mode.item);
                 }}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-rose hover:bg-rose-soft transition cursor-pointer"
               >
@@ -475,35 +488,53 @@ export function EntrySheet({
             </div>
           )}
 
-          {/* Date + Note */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">{t.date}</span>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-sage"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
-              <input
-                type="text"
-                placeholder={
-                  mode.type === 'expense'
-                    ? t.notePlaceholderExpense
-                    : mode.type === 'contribution'
-                      ? t.notePlaceholderDeposit
-                      : t.notePlaceholderDebt
-                }
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
-              />
-            </label>
-          </div>
+          {/* Date + Note (or Note only for standalone Rakuten monthly tracker) */}
+          {mode.type === 'rakuten' ? (
+            <div className="space-y-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
+                <input
+                  type="text"
+                  placeholder={t.rakutenNotePlaceholder}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+                />
+              </label>
+              <p className="text-[11px] text-ink-muted px-1">
+                {t.rakutenStandaloneHint}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-soft">{t.date}</span>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-sage"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
+                <input
+                  type="text"
+                  placeholder={
+                    mode.type === 'expense'
+                      ? t.notePlaceholderExpense
+                      : mode.type === 'contribution'
+                        ? t.notePlaceholderDeposit
+                        : t.notePlaceholderDebt
+                  }
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+                />
+              </label>
+            </div>
+          )}
 
           <div className="pt-1 pb-safe">
             <button
@@ -513,13 +544,15 @@ export function EntrySheet({
             >
               {busy
                 ? t.saving
-                : isEditing
-                  ? t.saveChanges
-                  : mode.type === 'expense'
-                    ? t.addExpense
-                    : mode.type === 'contribution'
-                      ? t.addDeposit
-                      : t.addDebt}
+                : mode.type === 'rakuten'
+                  ? t.saveRakuten
+                  : isEditing
+                    ? t.saveChanges
+                    : mode.type === 'expense'
+                      ? t.addExpense
+                      : mode.type === 'contribution'
+                        ? t.addDeposit
+                        : t.addDebt}
             </button>
           </div>
         </div>

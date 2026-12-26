@@ -29,9 +29,9 @@ export function DebtsTab({
     getDebtViewForYear(debts, year);
 
   const pairs: Array<{ a: PartyId; b: PartyId }> = [
-    { a: 'wallet', b: 'd' },
     { a: 'wallet', b: 's' },
-    { a: 'd', b: 's' },
+    { a: 'wallet', b: 'd' },
+    { a: 's', b: 'd' },
   ];
 
   const displayDebts = [...carriedUnpaid, ...own, ...carriedSettledHere];

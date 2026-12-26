@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../constants';
-import type { Contribution, Debt, Expense, HouseholdSettings } from '../types';
+import type { Contribution, Debt, Expense, HouseholdSettings, RakutenEntry } from '../types';
 
 const STORAGE_KEY = 'd_s_kakeibo_local_v1';
 
@@ -7,6 +7,7 @@ export interface LocalSnapshot {
   expenses: Expense[];
   contributions: Contribution[];
   debts: Debt[];
+  rakuten: RakutenEntry[];
   settings: HouseholdSettings;
 }
 
@@ -18,6 +19,7 @@ export function loadLocalData(): LocalSnapshot {
         expenses: [],
         contributions: [],
         debts: [],
+        rakuten: [],
         settings: DEFAULT_SETTINGS,
       };
     }
@@ -26,6 +28,7 @@ export function loadLocalData(): LocalSnapshot {
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       contributions: Array.isArray(parsed.contributions) ? parsed.contributions : [],
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
+      rakuten: Array.isArray(parsed.rakuten) ? parsed.rakuten : [],
       settings: {
         names: { ...DEFAULT_SETTINGS.names, ...(parsed.settings?.names || {}) },
         customCategories: Array.isArray(parsed.settings?.customCategories)
@@ -42,6 +45,7 @@ export function loadLocalData(): LocalSnapshot {
       expenses: [],
       contributions: [],
       debts: [],
+      rakuten: [],
       settings: DEFAULT_SETTINGS,
     };
   }

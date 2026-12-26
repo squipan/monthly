@@ -125,16 +125,6 @@ export const DEFAULT_CATEGORIES: Category[] = [
     necessary: true,
     recurring: false,
   },
-  {
-    id: 'rakuten',
-    name: 'Rakuten Credit',
-    jp: '楽天クレジット',
-    color: '#C26759',
-    bg: '#FBF0ED',
-    icon: 'credit-card',
-    necessary: false,
-    recurring: false,
-  },
 ];
 
 export const CUSTOM_CATEGORY_SWATCHES = [
@@ -149,12 +139,12 @@ export const CUSTOM_CATEGORY_SWATCHES = [
 ];
 
 export const DEBT_DIRECTIONS: Array<{ from: PartyId; to: PartyId }> = [
-  { from: 'wallet', to: 'd' },
   { from: 'wallet', to: 's' },
-  { from: 'd', to: 'wallet' },
+  { from: 'wallet', to: 'd' },
   { from: 's', to: 'wallet' },
-  { from: 'd', to: 's' },
+  { from: 'd', to: 'wallet' },
   { from: 's', to: 'd' },
+  { from: 'd', to: 's' },
 ];
 
 export function formatYen(amount: number): string {
