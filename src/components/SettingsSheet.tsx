@@ -39,7 +39,6 @@ export function SettingsSheet({
   const [sDep, setSDep] = useState(String(settings.defaultDeposits.s || ''));
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState<CategoryIconName>('sparkles');
-  const [newCatNecessary, setNewCatNecessary] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -86,7 +85,7 @@ export function SettingsSheet({
       color: swatch.color,
       bg: swatch.bg,
       icon: newCatIcon,
-      necessary: newCatNecessary,
+      necessary: true,
       isCustom: true,
     };
     await onSaveSettings({
@@ -170,7 +169,9 @@ export function SettingsSheet({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] font-medium text-ink-soft">{t.partner1Deposit}</span>
+                <span className="text-[11px] font-medium text-ink-soft">
+                  {t.depositAmountLabel(dName.trim() || 'D')}
+                </span>
                 <input
                   type="number"
                   value={dDep}
@@ -187,7 +188,9 @@ export function SettingsSheet({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] font-medium text-ink-soft">{t.partner2Deposit}</span>
+                <span className="text-[11px] font-medium text-ink-soft">
+                  {t.depositAmountLabel(sName.trim() || 'S')}
+                </span>
                 <input
                   type="number"
                   value={sDep}
@@ -220,12 +223,7 @@ export function SettingsSheet({
                   >
                     <div className="flex items-center gap-2.5">
                       <CategoryIcon category={c} size="sm" />
-                      <div>
-                        <div className="text-xs font-semibold text-ink">{c.name}</div>
-                        <div className="text-[10px] text-ink-muted">
-                          {c.necessary ? t.necessaryShort : t.optionalShort}
-                        </div>
-                      </div>
+                      <div className="text-xs font-semibold text-ink">{c.name}</div>
                     </div>
                     <button
                       type="button"
@@ -256,22 +254,26 @@ export function SettingsSheet({
                   {t.addBtn}
                 </button>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex gap-1 overflow-x-auto no-scrollbar">
-                  {ICON_OPTIONS.map((ic) => (
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {ICON_OPTIONS.map((ic) => {
+                  const selected = newCatIcon === ic;
+                  return (
                     <button
                       key={ic}
                       type="button"
                       onClick={() => setNewCatIcon(ic)}
-                      className={`p-1.5 rounded-lg border cursor-pointer transition ${
-                        newCatIcon === ic ? 'border-sage bg-sage-soft text-sage' : 'border-line bg-paper text-ink-muted'
+                      aria-label={ic}
+                      className={`flex items-center justify-center p-1.5 rounded-xl border cursor-pointer transition ${
+                        selected
+                          ? 'border-sage bg-sage-soft text-sage ring-1 ring-sage/30'
+                          : 'border-line bg-paper text-ink-muted hover:bg-cream'
                       }`}
                     >
                       <CategoryIcon
                         category={{
                           id: ic,
                           name: ic,
-                          color: newCatIcon === ic ? '#4F7E71' : '#9D958B',
+                          color: selected ? '#4F7E71' : '#9D958B',
                           bg: 'transparent',
                           icon: ic,
                           necessary: true,
@@ -279,17 +281,8 @@ export function SettingsSheet({
                         size="sm"
                       />
                     </button>
-                  ))}
-                </div>
-                <label className="flex items-center gap-1.5 text-[11px] text-ink-soft shrink-0 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newCatNecessary}
-                    onChange={(e) => setNewCatNecessary(e.target.checked)}
-                    className="accent-sage"
-                  />
-                  {t.necessaryLabel}
-                </label>
+                  );
+                })}
               </div>
             </div>
           </div>

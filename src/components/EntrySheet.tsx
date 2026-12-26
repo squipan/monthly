@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Trash2, X } from 'lucide-react';
 import {
   DEBT_DIRECTIONS,
+  formatYen,
   PARTY_META,
   todayISOForMonth,
 } from '../constants';
@@ -41,6 +42,13 @@ interface Props {
     data: Omit<Contribution, 'id' | 'createdAt' | 'createdBy'>,
     existing?: Contribution,
   ) => Promise<void>;
+  onSaveBulkContributions: (
+    targetYear: number,
+    months: number[],
+    who: PersonId,
+    totalAmount: number,
+    note: string,
+  ) => Promise<void>;
   onDeleteContribution: (contrib: Contribution) => void;
   onSaveDebt: (
     data: Omit<Debt, 'id' | 'settled' | 'settledAt' | 'settledYear' | 'sourceExpenseId' | 'createdAt' | 'createdBy'>,
@@ -62,6 +70,7 @@ export function EntrySheet({
   onSaveExpense,
   onDeleteExpense,
   onSaveContribution,
+  onSaveBulkContributions,
   onDeleteContribution,
   onSaveDebt,
   onDeleteDebt,
@@ -79,6 +88,8 @@ export function EntrySheet({
 
   // Contribution form state
   const [who, setWho] = useState<PersonId>('d');
+  const [selectedMonths, setSelectedMonths] = useState<number[]>([month]);
+  const [amountTouched, setAmountTouched] = useState(false);
 
   // Debt form state (default: Wallet → S)
   const [from, setFrom] = useState<PartyId>('wallet');
@@ -104,12 +115,16 @@ export function EntrySheet({
     } else if (mode.type === 'contribution') {
       if (mode.item) {
         setWho(mode.item.who);
+        setSelectedMonths([mode.item.month]);
         setAmount(String(mode.item.amount));
+        setAmountTouched(true);
         setDate(mode.item.date);
         setNote(mode.item.note);
       } else {
         setWho('d');
-        setAmount(String(settings.defaultDeposits.d || ''));
+        setSelectedMonths([month]);
+        setAmount(settings.defaultDeposits.d > 0 ? String(settings.defaultDeposits.d) : '');
+        setAmountTouched(false);
         setDate(todayISOForMonth(year, month));
         setNote(t.monthlyDepositDefault);
       }
@@ -149,9 +164,29 @@ export function EntrySheet({
 
   const handleSelectWho = (person: PersonId) => {
     setWho(person);
-    if (mode.type === 'contribution' && !mode.item) {
-      setAmount(String(settings.defaultDeposits[person] || ''));
+    if (mode.type === 'contribution' && !mode.item && !amountTouched) {
+      const def = settings.defaultDeposits[person] || 0;
+      setAmount(def > 0 ? String(def * selectedMonths.length) : '');
     }
+  };
+
+  const handleToggleMonth = (m: number) => {
+    if (mode.type !== 'contribution') return;
+    if (mode.item) {
+      // Editing an existing deposit -> single month move
+      setSelectedMonths([m]);
+      return;
+    }
+    setSelectedMonths((prev) => {
+      const exists = prev.includes(m);
+      if (exists && prev.length === 1) return prev; // keep at least 1 month selected
+      const next = exists ? prev.filter((x) => x !== m) : [...prev, m].sort((a, b) => a - b);
+      if (!amountTouched) {
+        const def = settings.defaultDeposits[who] || 0;
+        if (def > 0) setAmount(String(def * next.length));
+      }
+      return next;
+    });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -178,17 +213,22 @@ export function EntrySheet({
           mode.item,
         );
       } else if (mode.type === 'contribution') {
-        await onSaveContribution(
-          {
-            year: parts.year,
-            month: parts.month,
-            who,
-            amount: numericAmount,
-            date,
-            note,
-          },
-          mode.item,
-        );
+        if (mode.item) {
+          const targetMonth = selectedMonths[0] ?? mode.item.month;
+          await onSaveContribution(
+            {
+              year: mode.item.year,
+              month: targetMonth,
+              who,
+              amount: numericAmount,
+              date: `${mode.item.year}-${String(targetMonth + 1).padStart(2, '0')}-01`,
+              note,
+            },
+            mode.item,
+          );
+        } else {
+          await onSaveBulkContributions(year, selectedMonths, who, numericAmount, note);
+        }
       } else if (mode.type === 'debt') {
         await onSaveDebt(
           {
@@ -291,7 +331,10 @@ export function EntrySheet({
                 autoFocus={!isEditing}
                 placeholder="0"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setAmountTouched(true);
+                }}
                 className="w-44 bg-transparent text-center text-4xl font-bold tracking-tight tabular-nums text-ink focus:outline-none placeholder:text-line-strong"
               />
             </div>
@@ -328,43 +371,104 @@ export function EntrySheet({
 
           {/* CONTRIBUTION FIELDS */}
           {mode.type === 'contribution' && (
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-ink-soft">{t.whoContributed}</label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {(['d', 's'] as PersonId[]).map((p) => {
-                  const selected = who === p;
-                  const meta = PARTY_META[p];
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => handleSelectWho(p)}
-                      className="py-3 px-3 rounded-2xl text-sm font-semibold border transition cursor-pointer flex flex-col items-center gap-0.5"
-                      style={
-                        selected
-                          ? {
-                              backgroundColor: meta.bg,
-                              color: meta.color,
-                              borderColor: meta.dot,
-                            }
-                          : {
-                              backgroundColor: '#FFFFFF',
-                              color: '#6E665C',
-                              borderColor: '#ECE7DF',
-                            }
-                      }
-                    >
-                      <span>{partyLabel(p)}</span>
-                      {settings.defaultDeposits[p] > 0 && (
-                        <span className="text-[11px] opacity-75 tabular-nums font-normal">
-                          {t.usuallyAmount(`¥${settings.defaultDeposits[p].toLocaleString('en-US')}`)}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            <>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-ink-soft">{t.whoContributed}</label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(['d', 's'] as PersonId[]).map((p) => {
+                    const selected = who === p;
+                    const meta = PARTY_META[p];
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => handleSelectWho(p)}
+                        className="py-3 px-3 rounded-2xl text-sm font-semibold border transition cursor-pointer flex flex-col items-center gap-0.5"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: meta.bg,
+                                color: meta.color,
+                                borderColor: meta.dot,
+                              }
+                            : {
+                                backgroundColor: '#FFFFFF',
+                                color: '#6E665C',
+                                borderColor: '#ECE7DF',
+                              }
+                        }
+                      >
+                        <span>{partyLabel(p)}</span>
+                        {settings.defaultDeposits[p] > 0 && (
+                          <span className="text-[11px] opacity-75 tabular-nums font-normal">
+                            {t.usuallyAmount(`¥${settings.defaultDeposits[p].toLocaleString('en-US')}`)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+
+              {/* Month(s) Multi-select Grid */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-ink-soft">
+                    {mode.item ? t.forMonthLabel : t.forMonthsLabel} ({mode.item ? mode.item.year : year})
+                  </label>
+                  {!mode.item && (
+                    <span className="text-[11px] text-ink-muted">{t.selectMonthsHint}</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {t.months.map((label, idx) => {
+                    const selected = selectedMonths.includes(idx);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => handleToggleMonth(idx)}
+                        className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                          selected
+                            ? 'bg-sage text-white border-sage shadow-sm'
+                            : 'bg-paper text-ink-soft border-line hover:bg-cream'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Live Equal-Split Preview */}
+                {(() => {
+                  const total = Math.round(parseFloat(amount));
+                  if (!Number.isFinite(total) || total <= 0 || selectedMonths.length === 0) {
+                    return null;
+                  }
+                  const sorted = [...selectedMonths].sort((a, b) => a - b);
+                  const labels = sorted.map((m) => t.months[m]).join(', ');
+                  const base = Math.floor(total / sorted.length);
+                  const rem = total - base * sorted.length;
+                  const text =
+                    sorted.length === 1
+                      ? t.depositSinglePreview(formatYen(total), labels)
+                      : rem === 0
+                        ? t.depositSplitPreview(formatYen(base), sorted.length, labels)
+                        : t.depositSplitRemainder(
+                            formatYen(base + rem),
+                            formatYen(base),
+                            sorted.length,
+                            labels,
+                          );
+                  return (
+                    <div className="rounded-xl bg-sage-soft text-sage px-3 py-2 text-[11px] font-medium tabular-nums">
+                      {text}
+                    </div>
+                  );
+                })()}
+              </div>
+            </>
           )}
 
           {/* DEBT FIELDS */}
@@ -405,7 +509,7 @@ export function EntrySheet({
             </div>
           )}
 
-          {/* Date + Note (or Note only for standalone Rakuten monthly tracker) */}
+          {/* Date + Note (Note only for Rakuten & Deposit, since those use Month(s)) */}
           {mode.type === 'rakuten' ? (
             <div className="space-y-3">
               <label className="block space-y-1">
@@ -422,6 +526,17 @@ export function EntrySheet({
                 {t.rakutenStandaloneHint}
               </p>
             </div>
+          ) : mode.type === 'contribution' ? (
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
+              <input
+                type="text"
+                placeholder={t.notePlaceholderDeposit}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+              />
+            </label>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
@@ -441,9 +556,7 @@ export function EntrySheet({
                   placeholder={
                     mode.type === 'expense'
                       ? t.notePlaceholderExpense
-                      : mode.type === 'contribution'
-                        ? t.notePlaceholderDeposit
-                        : t.notePlaceholderDebt
+                      : t.notePlaceholderDebt
                   }
                   value={note}
                   onChange={(e) => setNote(e.target.value)}

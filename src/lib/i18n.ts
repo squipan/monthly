@@ -92,6 +92,18 @@ export const STRINGS = {
     statSettled: 'Settled',
     contributionsCount: (n: number) => `Contributions (${n})`,
     quickPairDeposit: '+ Quick pair deposit',
+    editUsual: 'Edit usual',
+    forMonthsLabel: 'For which month(s)?',
+    forMonthLabel: 'For which month?',
+    selectMonthsHint: 'Tap multiple months for bulk deposits',
+    depositSplitPreview: (per: string, count: number, labels: string) =>
+      `Splits equally: ${per} × ${count} months (${labels})`,
+    depositSplitRemainder: (first: string, per: string, count: number, labels: string) =>
+      `Splits: ${first} first month, ${per} for the rest (${count} mo: ${labels})`,
+    depositSinglePreview: (amt: string, label: string) => `Will add ${amt} to ${label}`,
+    toastBulkDepositSaved: (count: number, labels: string) =>
+      `Added deposit to ${count} month${count > 1 ? 's' : ''} (${labels})`,
+    depositAmountLabel: (name: string) => `${name} Deposit (¥)`,
     emptyWalletTitle: (y: number) => `No wallet deposits in ${y} yet`,
     emptyWalletBody: (a: string, b: string) =>
       `Record ${a}'s and ${b}'s monthly contributions to track your shared pool.`,
@@ -283,6 +295,18 @@ export const STRINGS = {
     statSettled: '精算額',
     contributionsCount: (n: number) => `入金履歴 (${n}件)`,
     quickPairDeposit: '+ ふたり分をまとめて入金',
+    editUsual: '目安を編集',
+    forMonthsLabel: 'どの月の入金？（複数選択OK）',
+    forMonthLabel: 'どの月の入金？',
+    selectMonthsHint: 'まとめ入金のときは複数月をタップ',
+    depositSplitPreview: (per: string, count: number, labels: string) =>
+      `均等に分割: ${per} × ${count}ヶ月 (${labels})`,
+    depositSplitRemainder: (first: string, per: string, count: number, labels: string) =>
+      `分割: 最初の月 ${first} / 残り ${per} (${count}ヶ月: ${labels})`,
+    depositSinglePreview: (amt: string, label: string) => `${label} に ${amt} を追加します`,
+    toastBulkDepositSaved: (count: number, labels: string) =>
+      `${count}ヶ月分 (${labels}) の入金を追加しました`,
+    depositAmountLabel: (name: string) => `${name} 入金目安 (¥)`,
     emptyWalletTitle: (y: number) => `${y}年の入金はまだありません`,
     emptyWalletBody: (a: string, b: string) =>
       `${a}と${b}の毎月の入金を記録して、共有財布の残高を管理しましょう。`,

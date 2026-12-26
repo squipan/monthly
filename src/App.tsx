@@ -50,6 +50,7 @@ import type {
   Expense,
   HouseholdSettings,
   PartyId,
+  PersonId,
   RakutenEntry,
   SheetMode,
   TabId,
@@ -298,6 +299,52 @@ export default function App() {
     }
     if (data.year !== year) setYear(data.year);
     showToast(existing ? t.toastDepositUpdated : t.toastDepositAdded);
+  };
+
+  const handleSaveBulkContributions = async (
+    targetYear: number,
+    months: number[],
+    who: PersonId,
+    totalAmount: number,
+    note: string,
+  ) => {
+    const sorted = [...months].sort((a, b) => a - b);
+    if (sorted.length === 0) return;
+
+    const base = Math.floor(totalAmount / sorted.length);
+    const rem = totalAmount - base * sorted.length;
+
+    for (let i = 0; i < sorted.length; i++) {
+      const m = sorted[i];
+      const partAmount = i === 0 ? base + rem : base;
+      const payload = {
+        year: targetYear,
+        month: m,
+        who,
+        amount: partAmount,
+        date: `${targetYear}-${String(m + 1).padStart(2, '0')}-01`,
+        note: note.trim() || t.monthlyDepositDefault,
+      };
+      if (isFirebaseConfigured) {
+        await fbSaveContribution(payload, undefined, actorEmail);
+      } else {
+        const saved: Contribution = {
+          ...payload,
+          id: makeId('con'),
+          createdAt: Date.now() + i,
+          createdBy: actorEmail,
+        };
+        setContributions((prev) => [saved, ...prev]);
+      }
+    }
+
+    if (targetYear !== year) setYear(targetYear);
+    const labels = sorted.map((m) => t.months[m]).join(', ');
+    if (sorted.length === 1) {
+      showToast(t.toastDepositAdded);
+    } else {
+      showToast(t.toastBulkDepositSaved(sorted.length, labels));
+    }
   };
 
   const handleDeleteContribution = (contrib: Contribution) => {
@@ -703,6 +750,7 @@ export default function App() {
               onAddContribution={() => setSheetMode({ type: 'contribution' })}
               onEditContribution={(item) => setSheetMode({ type: 'contribution', item })}
               onQuickFillBoth={handleQuickFillBoth}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
           )}
 
@@ -780,6 +828,7 @@ export default function App() {
         onSaveExpense={handleSaveExpense}
         onDeleteExpense={handleDeleteExpense}
         onSaveContribution={handleSaveContribution}
+        onSaveBulkContributions={handleSaveBulkContributions}
         onDeleteContribution={handleDeleteContribution}
         onSaveDebt={handleSaveDebt}
         onDeleteDebt={handleDeleteDebt}

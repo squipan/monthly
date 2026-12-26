@@ -1,4 +1,4 @@
-import { Plus, Wallet } from 'lucide-react';
+import { Plus, SlidersHorizontal, Wallet } from 'lucide-react';
 import { formatYen, PARTY_META } from '../constants';
 import { computeWalletSummary } from '../lib/finance';
 import { getPartyLabel, STRINGS, type Lang } from '../lib/i18n';
@@ -15,6 +15,7 @@ interface Props {
   onAddContribution: () => void;
   onEditContribution: (item: Contribution) => void;
   onQuickFillBoth: () => void;
+  onOpenSettings: () => void;
 }
 
 export function WalletTab({
@@ -27,6 +28,7 @@ export function WalletTab({
   onAddContribution,
   onEditContribution,
   onQuickFillBoth,
+  onOpenSettings,
 }: Props) {
   const t = STRINGS[lang];
   const walletName = getPartyLabel('wallet', settings.names, lang);
@@ -146,6 +148,14 @@ export function WalletTab({
           {t.contributionsCount(yearContribs.length)}
         </h3>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-paper border border-line text-ink-soft text-xs font-medium hover:text-ink hover:border-line-strong transition cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            {t.editUsual}
+          </button>
           {hasDefaults && (
             <button
               type="button"
@@ -222,9 +232,6 @@ export function WalletTab({
                       <div className="text-right shrink-0">
                         <div className="text-sm font-bold tabular-nums text-ink">
                           {formatYen(c.amount)}
-                        </div>
-                        <div className="text-[11px] tabular-nums text-ink-muted">
-                          {c.date.slice(5)}
                         </div>
                       </div>
                     </button>
