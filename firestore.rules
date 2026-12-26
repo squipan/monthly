@@ -1,0 +1,24 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace these two emails with D's and S's Firebase Auth emails!
+    function isHouseholdMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'd@example.com',
+          's@example.com'
+        ];
+    }
+
+    match /households/{householdId}/{document=**} {
+      allow read, write: if isHouseholdMember();
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

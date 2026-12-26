@@ -1,0 +1,521 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  DEBT_DIRECTIONS,
+  MONTHS_FULL,
+  PARTY_META,
+  todayISOForMonth,
+} from '../constants';
+import type {
+  Category,
+  Contribution,
+  Debt,
+  Expense,
+  HouseholdSettings,
+  PartyId,
+  PersonId,
+  SheetMode,
+} from '../types';
+import { CategoryIcon } from './CategoryIcon';
+
+interface Props {
+  mode: SheetMode | null;
+  year: number;
+  month: number;
+  categories: Category[];
+  settings: HouseholdSettings;
+  onClose: () => void;
+  onSaveExpense: (
+    data: Omit<Expense, 'id' | 'linkedDebtId' | 'createdAt' | 'createdBy'>,
+    existing?: Expense,
+  ) => Promise<void>;
+  onDeleteExpense: (expense: Expense) => void;
+  onSaveContribution: (
+    data: Omit<Contribution, 'id' | 'createdAt' | 'createdBy'>,
+    existing?: Contribution,
+  ) => Promise<void>;
+  onDeleteContribution: (contrib: Contribution) => void;
+  onSaveDebt: (
+    data: Omit<Debt, 'id' | 'settled' | 'settledAt' | 'settledYear' | 'sourceExpenseId' | 'createdAt' | 'createdBy'>,
+    existing?: Debt,
+  ) => Promise<void>;
+  onDeleteDebt: (debt: Debt) => void;
+}
+
+export function EntrySheet({
+  mode,
+  year,
+  month,
+  categories,
+  settings,
+  onClose,
+  onSaveExpense,
+  onDeleteExpense,
+  onSaveContribution,
+  onDeleteContribution,
+  onSaveDebt,
+  onDeleteDebt,
+}: Props) {
+  const [busy, setBusy] = useState(false);
+
+  // Expense form state
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || 'groceries');
+  const [amount, setAmount] = useState('');
+  const [paidBy, setPaidBy] = useState<PartyId>('wallet');
+  const [isNecessary, setIsNecessary] = useState(true);
+  const [date, setDate] = useState(todayISOForMonth(year, month));
+  const [note, setNote] = useState('');
+
+  // Contribution form state
+  const [who, setWho] = useState<PersonId>('d');
+
+  // Debt form state
+  const [from, setFrom] = useState<PartyId>('wallet');
+  const [to, setTo] = useState<PartyId>('d');
+
+  useEffect(() => {
+    if (!mode) return;
+    setBusy(false);
+
+    if (mode.type === 'expense') {
+      if (mode.item) {
+        setCategoryId(mode.item.categoryId);
+        setAmount(String(mode.item.amount));
+        setPaidBy(mode.item.paidBy);
+        setIsNecessary(mode.item.isNecessary);
+        setDate(mode.item.date);
+        setNote(mode.item.note);
+      } else {
+        const defCat = categories.find((c) => c.id === 'groceries') || categories[0];
+        setCategoryId(defCat.id);
+        setAmount('');
+        setPaidBy('wallet');
+        setIsNecessary(defCat.necessary);
+        setDate(todayISOForMonth(year, month));
+        setNote('');
+      }
+    } else if (mode.type === 'contribution') {
+      if (mode.item) {
+        setWho(mode.item.who);
+        setAmount(String(mode.item.amount));
+        setDate(mode.item.date);
+        setNote(mode.item.note);
+      } else {
+        setWho('d');
+        setAmount(String(settings.defaultDeposits.d || ''));
+        setDate(todayISOForMonth(year, month));
+        setNote('Monthly deposit');
+      }
+    } else if (mode.type === 'debt') {
+      if (mode.item) {
+        setFrom(mode.item.from);
+        setTo(mode.item.to);
+        setAmount(String(mode.item.amount));
+        setDate(mode.item.date);
+        setNote(mode.item.note);
+      } else {
+        setFrom(mode.defaultFrom || 'wallet');
+        setTo(mode.defaultTo || 'd');
+        setAmount('');
+        setDate(todayISOForMonth(year, month));
+        setNote('');
+      }
+    }
+  }, [mode, year, month, categories, settings.defaultDeposits]);
+
+  if (!mode) return null;
+
+  const parseDateParts = (iso: string) => {
+    const [y, m] = iso.split('-').map((n) => parseInt(n, 10));
+    return {
+      year: Number.isFinite(y) ? y : year,
+      month: Number.isFinite(m) ? Math.max(0, Math.min(11, m - 1)) : month,
+    };
+  };
+
+  const handleSelectCategory = (cat: Category) => {
+    setCategoryId(cat.id);
+    if (mode.type === 'expense' && !mode.item) {
+      setIsNecessary(cat.necessary);
+    }
+  };
+
+  const handleSelectWho = (person: PersonId) => {
+    setWho(person);
+    if (mode.type === 'contribution' && !mode.item) {
+      setAmount(String(settings.defaultDeposits[person] || ''));
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const numericAmount = Math.round(parseFloat(amount));
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) return;
+
+    setBusy(true);
+    try {
+      const parts = parseDateParts(date);
+      if (mode.type === 'expense') {
+        await onSaveExpense(
+          {
+            year: parts.year,
+            month: parts.month,
+            categoryId,
+            amount: numericAmount,
+            paidBy,
+            isNecessary,
+            date,
+            note,
+          },
+          mode.item,
+        );
+      } else if (mode.type === 'contribution') {
+        await onSaveContribution(
+          {
+            year: parts.year,
+            month: parts.month,
+            who,
+            amount: numericAmount,
+            date,
+            note,
+          },
+          mode.item,
+        );
+      } else {
+        await onSaveDebt(
+          {
+            year: parts.year,
+            from,
+            to,
+            amount: numericAmount,
+            date,
+            note,
+          },
+          mode.item,
+        );
+      }
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const partyLabel = (id: PartyId) => settings.names[id];
+
+  const isEditing = Boolean(mode.item);
+  const title =
+    mode.type === 'expense'
+      ? isEditing
+        ? 'Edit Expense'
+        : `Add Expense · ${MONTHS_FULL[month]}`
+      : mode.type === 'contribution'
+        ? isEditing
+          ? 'Edit Deposit'
+          : 'Add Wallet Deposit'
+        : isEditing
+          ? 'Edit Debt'
+          : 'Add Debt';
+
+  const willAutoDebt =
+    mode.type === 'expense' && paidBy !== 'wallet' && isNecessary;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/25 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <form
+        onSubmit={handleSubmit}
+        onClick={(e) => e.stopPropagation()}
+        className="animate-sheet-up w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] bg-paper border border-line shadow-2xl"
+      >
+        {/* Mobile grab handle */}
+        <div className="sm:hidden flex justify-center pt-2.5">
+          <div className="w-10 h-1 rounded-full bg-line-strong" />
+        </div>
+
+        {/* Header */}
+        <div className="sticky top-0 bg-paper/95 backdrop-blur-md px-5 pt-4 pb-3 flex items-center justify-between border-b border-line/70 z-10">
+          <h2 className="text-base font-bold text-ink">{title}</h2>
+          <div className="flex items-center gap-1.5">
+            {isEditing && mode.item && (
+              <button
+                type="button"
+                aria-label="Delete entry"
+                onClick={() => {
+                  onClose();
+                  if (mode.type === 'expense' && mode.item) onDeleteExpense(mode.item);
+                  if (mode.type === 'contribution' && mode.item) onDeleteContribution(mode.item);
+                  if (mode.type === 'debt' && mode.item) onDeleteDebt(mode.item);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-rose hover:bg-rose-soft transition cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-ink-soft hover:bg-cream-deep transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Amount Hero Input */}
+          <div className="rounded-3xl bg-cream border border-line px-4 py-3.5 text-center">
+            <label className="text-[11px] font-semibold uppercase tracking-widest text-ink-muted">
+              Amount (JPY)
+            </label>
+            <div className="flex items-center justify-center gap-1 mt-1">
+              <span className="text-2xl font-semibold text-ink-muted">¥</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                required
+                min={1}
+                step={1}
+                autoFocus={!isEditing}
+                placeholder="0"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-44 bg-transparent text-center text-4xl font-bold tracking-tight tabular-nums text-ink focus:outline-none placeholder:text-line-strong"
+              />
+            </div>
+          </div>
+
+          {/* EXPENSE FIELDS */}
+          {mode.type === 'expense' && (
+            <>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-ink-soft">Category</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {categories.map((cat) => {
+                    const selected = cat.id === categoryId;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleSelectCategory(cat)}
+                        className={`flex flex-col items-center gap-1.5 p-2 rounded-2xl border transition cursor-pointer ${
+                          selected
+                            ? 'bg-cream border-sage shadow-sm ring-1 ring-sage/30'
+                            : 'bg-paper border-line hover:bg-cream/60'
+                        }`}
+                      >
+                        <CategoryIcon category={cat} size="sm" />
+                        <span className="text-[11px] font-medium text-ink leading-tight text-center line-clamp-1 w-full">
+                          {cat.name.split(' ')[0]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-ink-soft">Paid by</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['wallet', 'd', 's'] as PartyId[]).map((p) => {
+                    const selected = paidBy === p;
+                    const meta = PARTY_META[p];
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPaidBy(p)}
+                        className="py-2.5 px-2 rounded-2xl text-xs font-semibold transition cursor-pointer border"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: meta.bg,
+                                color: meta.color,
+                                borderColor: meta.dot,
+                              }
+                            : {
+                                backgroundColor: '#FFFFFF',
+                                color: '#6E665C',
+                                borderColor: '#ECE7DF',
+                              }
+                        }
+                      >
+                        {partyLabel(p)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Necessary toggle when paid out-of-pocket */}
+              {paidBy !== 'wallet' && (
+                <div className="rounded-2xl bg-cream border border-line p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-ink">
+                        Necessary household expense
+                      </div>
+                      <div className="text-[11px] text-ink-soft mt-0.5">
+                        Auto-records a {partyLabel('wallet')} → {partyLabel(paidBy)} debt
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isNecessary}
+                      onClick={() => setIsNecessary((v) => !v)}
+                      className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
+                        isNecessary ? 'bg-sage' : 'bg-line-strong'
+                      }`}
+                    >
+                      <span
+                        className={`block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform absolute top-0.5 ${
+                          isNecessary ? 'translate-x-5.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  {willAutoDebt && (
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-iris bg-iris-soft rounded-xl px-2.5 py-1.5">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      Will add <strong>{partyLabel('wallet')} → {partyLabel(paidBy)}</strong> debt automatically
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* CONTRIBUTION FIELDS */}
+          {mode.type === 'contribution' && (
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-ink-soft">Who contributed?</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(['d', 's'] as PersonId[]).map((p) => {
+                  const selected = who === p;
+                  const meta = PARTY_META[p];
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => handleSelectWho(p)}
+                      className="py-3 px-3 rounded-2xl text-sm font-semibold border transition cursor-pointer flex flex-col items-center gap-0.5"
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: meta.bg,
+                              color: meta.color,
+                              borderColor: meta.dot,
+                            }
+                          : {
+                              backgroundColor: '#FFFFFF',
+                              color: '#6E665C',
+                              borderColor: '#ECE7DF',
+                            }
+                      }
+                    >
+                      <span>{partyLabel(p)}</span>
+                      {settings.defaultDeposits[p] > 0 && (
+                        <span className="text-[11px] opacity-75 tabular-nums font-normal">
+                          Usually ¥{settings.defaultDeposits[p].toLocaleString('en-US')}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* DEBT FIELDS */}
+          {mode.type === 'debt' && (
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-ink-soft">
+                Who owes whom?
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {DEBT_DIRECTIONS.map((dir) => {
+                  const selected = from === dir.from && to === dir.to;
+                  return (
+                    <button
+                      key={`${dir.from}-${dir.to}`}
+                      type="button"
+                      onClick={() => {
+                        setFrom(dir.from);
+                        setTo(dir.to);
+                      }}
+                      className={`py-2.5 px-2.5 rounded-2xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        selected
+                          ? 'bg-iris-soft text-iris border-iris/50 shadow-sm'
+                          : 'bg-paper text-ink-soft border-line hover:bg-cream'
+                      }`}
+                    >
+                      <span>{partyLabel(dir.from)}</span>
+                      <ArrowRight className="w-3 h-3 opacity-65 shrink-0" />
+                      <span>{partyLabel(dir.to)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {mode.item?.sourceExpenseId && (
+                <p className="text-[11px] text-ink-muted px-1">
+                  Linked to an out-of-pocket expense. Edit the expense to update the amount.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Date + Note */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-ink-soft">Date</span>
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-sage"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-ink-soft">Note</span>
+              <input
+                type="text"
+                placeholder={
+                  mode.type === 'expense'
+                    ? 'e.g. Dog food, Costco'
+                    : mode.type === 'contribution'
+                      ? 'Monthly deposit'
+                      : 'e.g. Covered lunch'
+                }
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+              />
+            </label>
+          </div>
+
+          <div className="pt-1 pb-safe">
+            <button
+              type="submit"
+              disabled={busy || !amount}
+              className="w-full py-3.5 rounded-2xl bg-sage text-white text-sm font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
+            >
+              {busy
+                ? 'Saving...'
+                : isEditing
+                  ? 'Save Changes'
+                  : mode.type === 'expense'
+                    ? 'Add Expense'
+                    : mode.type === 'contribution'
+                      ? 'Add Deposit'
+                      : 'Add Debt'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
