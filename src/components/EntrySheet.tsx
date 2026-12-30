@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Trash2, X } from 'lucide-react';
 import {
   DEBT_DIRECTIONS,
@@ -92,6 +92,8 @@ export function EntrySheet({
 }: Props) {
   const t = STRINGS[lang];
   const [busy, setBusy] = useState(false);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const [vpStyle, setVpStyle] = useState<{ top: number; height: number } | null>(null);
 
   // Expense form state
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'groceries');
@@ -173,6 +175,42 @@ export function EntrySheet({
       setAmount(val > 0 ? String(val) : '0');
     }
   }, [mode, year, month, categories, settings.defaultDeposits, balances]);
+
+  useEffect(() => {
+    if (!mode) {
+      setVpStyle(null);
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      if (!vv) {
+        setVpStyle(null);
+        return;
+      }
+      setVpStyle({ top: vv.offsetTop, height: vv.height });
+    };
+
+    syncViewport();
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+
+    // Only auto-focus on desktop mice/trackpads so iPhone doesn't jump open the keyboard
+    const isDesktopPointer = window.matchMedia?.('(pointer: fine)').matches;
+    if (isDesktopPointer && mode.type !== 'balance') {
+      const id = window.setTimeout(() => amountInputRef.current?.focus(), 60);
+      return () => {
+        window.clearTimeout(id);
+        vv?.removeEventListener('resize', syncViewport);
+        vv?.removeEventListener('scroll', syncViewport);
+      };
+    }
+
+    return () => {
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+    };
+  }, [mode]);
 
   if (!mode) return null;
 
@@ -322,19 +360,15 @@ export function EntrySheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/25 backdrop-blur-sm p-0 sm:p-4"
+      style={vpStyle ? { top: `${vpStyle.top}px`, height: `${vpStyle.height}px` } : undefined}
+      className="fixed inset-x-0 top-0 h-dvh z-50 flex items-center justify-center bg-ink/25 backdrop-blur-sm p-3 sm:p-4"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet-up w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] bg-paper border border-line shadow-2xl"
+        className="animate-sheet-up w-full sm:max-w-md max-h-full overflow-y-auto rounded-[28px] sm:rounded-[32px] bg-paper border border-line shadow-2xl"
       >
-        {/* Mobile grab handle */}
-        <div className="sm:hidden flex justify-center pt-2.5">
-          <div className="w-10 h-1 rounded-full bg-line-strong" />
-        </div>
-
         {/* Header */}
         <div className="sticky top-0 bg-paper/95 backdrop-blur-md px-5 pt-4 pb-3 flex items-center justify-between border-b border-line/70 z-10">
           <h2 className="text-base font-bold text-ink">{title}</h2>
@@ -376,14 +410,17 @@ export function EntrySheet({
             <div className="flex items-center justify-center gap-1 mt-1">
               <span className="text-2xl font-semibold text-ink-muted">¥</span>
               <input
+                ref={amountInputRef}
                 type="number"
                 inputMode="numeric"
                 required
                 min={mode.type === 'balance' ? 0 : 1}
                 step={1}
-                autoFocus={!isEditing}
                 placeholder="0"
                 value={amount}
+                onFocus={(e) => {
+                  if (mode.type === 'balance') e.target.select();
+                }}
                 onChange={(e) => {
                   setAmount(e.target.value);
                   setAmountTouched(true);
@@ -631,7 +668,7 @@ export function EntrySheet({
             </p>
           )}
 
-          <div className="pt-1 pb-safe">
+          <div className="pt-1">
             <button
               type="submit"
               disabled={busy || amount === ''}
