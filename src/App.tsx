@@ -7,6 +7,7 @@ import {
   Plus,
   ReceiptText,
   Settings,
+  Utensils,
   Wallet,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -29,10 +30,14 @@ import {
 import {
   fbDeleteContribution,
   fbDeleteDebt,
+  fbDeleteDining,
   fbDeleteExpense,
   fbDeleteRakuten,
+  fbSaveBalances,
   fbSaveContribution,
   fbSaveDebt,
+  fbSaveDining,
+  fbSaveDiningMonthAction,
   fbSaveExpenseWithDebt,
   fbSaveRakuten,
   fbSaveSettings,
@@ -43,10 +48,14 @@ import {
   subscribeAuth,
   subscribeHouseholdData,
 } from './lib/firebase';
-import { loadLocalData, saveLocalData } from './lib/storage';
+import { DEFAULT_BALANCES, loadLocalData, saveLocalData } from './lib/storage';
 import type {
+  Balances,
   Contribution,
   Debt,
+  DiningEntry,
+  DiningMonthAction,
+  DiningMonthMeta,
   Expense,
   HouseholdSettings,
   PartyId,
@@ -58,6 +67,7 @@ import type {
 import { AuthScreen } from './components/AuthScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DebtsTab } from './components/DebtsTab';
+import { DiningTab } from './components/DiningTab';
 import { EntrySheet } from './components/EntrySheet';
 import { ExpensesTab } from './components/ExpensesTab';
 import { LanguageToggle } from './components/LanguageToggle';
@@ -85,6 +95,9 @@ export default function App() {
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
   const [rakuten, setRakuten] = useState<RakutenEntry[]>([]);
+  const [dining, setDining] = useState<DiningEntry[]>([]);
+  const [diningMeta, setDiningMeta] = useState<DiningMonthMeta[]>([]);
+  const [balances, setBalances] = useState<Balances>(DEFAULT_BALANCES);
   const [settings, setSettings] = useState<HouseholdSettings>(DEFAULT_SETTINGS);
   const [dataError, setDataError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -140,6 +153,9 @@ export default function App() {
         onContributions: setContributions,
         onDebts: setDebts,
         onRakuten: setRakuten,
+        onDining: setDining,
+        onDiningMeta: setDiningMeta,
+        onBalances: setBalances,
         onSettings: setSettings,
         onError: (err) => setDataError(err.message),
       });
@@ -149,6 +165,9 @@ export default function App() {
       setContributions(snap.contributions);
       setDebts(snap.debts);
       setRakuten(snap.rakuten);
+      setDining(snap.dining);
+      setDiningMeta(snap.diningMeta);
+      setBalances(snap.balances);
       setSettings(snap.settings);
     }
   }, [user]);
@@ -157,8 +176,17 @@ export default function App() {
   useEffect(() => {
     if (isFirebaseConfigured) return;
     if (!localAccepted) return;
-    saveLocalData({ expenses, contributions, debts, rakuten, settings });
-  }, [expenses, contributions, debts, rakuten, settings, localAccepted]);
+    saveLocalData({
+      expenses,
+      contributions,
+      debts,
+      rakuten,
+      dining,
+      diningMeta,
+      balances,
+      settings,
+    });
+  }, [expenses, contributions, debts, rakuten, dining, diningMeta, balances, settings, localAccepted]);
 
   const categories = useMemo(
     () => [...DEFAULT_CATEGORIES, ...settings.customCategories],
@@ -466,6 +494,86 @@ export default function App() {
     });
   };
 
+  const handleSaveDining = async (
+    data: Omit<DiningEntry, 'id' | 'createdAt' | 'createdBy'>,
+    existing?: DiningEntry,
+  ) => {
+    if (isFirebaseConfigured) {
+      await fbSaveDining(data, existing, actorEmail);
+    } else {
+      const id = existing?.id || makeId('din');
+      const saved: DiningEntry = {
+        ...data,
+        id,
+        note: data.note.trim(),
+        createdAt: existing?.createdAt ?? Date.now(),
+        createdBy: existing?.createdBy ?? actorEmail,
+      };
+      setDining((prev) =>
+        existing ? prev.map((d) => (d.id === id ? saved : d)) : [saved, ...prev],
+      );
+    }
+    if (data.year !== year) setYear(data.year);
+    if (data.month !== month) setMonth(data.month);
+    showToast(existing ? t.toastDiningUpdated : t.toastDiningSaved);
+  };
+
+  const handleDeleteDining = (entry: DiningEntry) => {
+    setConfirmState({
+      title: t.delDiningTitle,
+      message: t.delDiningMsg,
+      action: async () => {
+        if (isFirebaseConfigured) {
+          await fbDeleteDining(entry.id);
+        } else {
+          setDining((prev) => prev.filter((d) => d.id !== entry.id));
+        }
+        showToast(t.toastDiningDeleted);
+      },
+    });
+  };
+
+  const handleSetDiningMonthAction = async (
+    targetYear: number,
+    targetMonth: number,
+    action: DiningMonthAction,
+  ) => {
+    if (isFirebaseConfigured) {
+      await fbSaveDiningMonthAction(targetYear, targetMonth, action, actorEmail);
+    } else {
+      const id = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+      const next: DiningMonthMeta = {
+        id,
+        year: targetYear,
+        month: targetMonth,
+        action,
+        updatedAt: Date.now(),
+        updatedBy: actorEmail,
+      };
+      setDiningMeta((prev) => {
+        const exists = prev.some((m) => m.id === id);
+        return exists ? prev.map((m) => (m.id === id ? next : m)) : [...prev, next];
+      });
+    }
+    const nextLabel = targetMonth === 11 ? t.months[0] : t.months[targetMonth + 1];
+    showToast(action === 'carry' ? t.toastDiningCarry(nextLabel) : t.toastDiningCashOut(nextLabel));
+  };
+
+  const handleSaveBalance = async (account: 'rakutenBank' | 'cash', amount: number) => {
+    const next: Balances = {
+      ...balances,
+      [account]: amount,
+      updatedAt: Date.now(),
+      updatedBy: actorEmail,
+    };
+    if (isFirebaseConfigured) {
+      await fbSaveBalances(next);
+    } else {
+      setBalances(next);
+    }
+    showToast(t.toastBalanceSaved);
+  };
+
   const handleSaveSettings = async (next: HouseholdSettings) => {
     if (isFirebaseConfigured) {
       await fbSaveSettings(next);
@@ -544,7 +652,8 @@ export default function App() {
     else if (tab === 'rakuten') {
       const existing = rakuten.find((r) => r.year === year && r.month === month);
       setSheetMode({ type: 'rakuten', month, item: existing });
-    } else setSheetMode({ type: 'expense' });
+    } else if (tab === 'dining') setSheetMode({ type: 'dining' });
+    else setSheetMode({ type: 'expense' });
   };
 
   // Loading state
@@ -577,6 +686,7 @@ export default function App() {
     { id: 'wallet', label: t.tabWallet, icon: Wallet, badge: 0 },
     { id: 'debts', label: t.tabDebts, icon: ArrowLeftRight, badge: unpaidDebtCount },
     { id: 'rakuten', label: t.tabRakuten, icon: CreditCard, badge: 0 },
+    { id: 'dining', label: t.tabDining, icon: Utensils, badge: 0 },
   ];
 
   const pageTitle =
@@ -586,7 +696,9 @@ export default function App() {
         ? t.pageWallet
         : tab === 'rakuten'
           ? t.pageRakuten
-          : t.pageDebts;
+          : tab === 'dining'
+            ? t.pageDining
+            : t.pageDebts;
 
   return (
     <div className="min-h-dvh ambient-canvas flex flex-col md:flex-row">
@@ -646,7 +758,9 @@ export default function App() {
                 ? t.addDebt
                 : tab === 'rakuten'
                   ? t.addRakuten
-                  : t.addExpense}
+                  : tab === 'dining'
+                    ? t.addDining
+                    : t.addExpense}
           </button>
 
           <div className="flex justify-center">
@@ -724,7 +838,7 @@ export default function App() {
         )}
 
         {/* Active Tab */}
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-28 md:pb-12">
+        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-4 pb-36 md:pb-12">
           {tab === 'expenses' && (
             <ExpensesTab
               year={year}
@@ -772,16 +886,44 @@ export default function App() {
             <RakutenTab
               year={year}
               lang={lang}
+              balances={balances}
               entries={rakuten}
+              onEditBalance={(account) => setSheetMode({ type: 'balance', account })}
               onEditMonth={(m, item) => setSheetMode({ type: 'rakuten', month: m, item })}
+            />
+          )}
+
+          {tab === 'dining' && (
+            <DiningTab
+              year={year}
+              month={month}
+              lang={lang}
+              monthlyBudget={settings.diningMonthlyBudget ?? 7500}
+              entries={dining}
+              metaList={diningMeta}
+              onSelectMonth={setMonth}
+              onAddDining={() => setSheetMode({ type: 'dining' })}
+              onEditDining={(item) => setSheetMode({ type: 'dining', item })}
+              onSetMonthAction={handleSetDiningMonthAction}
+              onOpenSettings={() => setSettingsOpen(true)}
             />
           )}
         </main>
       </div>
 
-      {/* Mobile iPhone Frosted Bottom Tab Bar */}
+      {/* Floating Quick-Add Button (mobile, above bottom tab bar) */}
+      <button
+        type="button"
+        onClick={openQuickAdd}
+        aria-label={t.addEntry}
+        className="md:hidden fixed right-4 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-30 w-13 h-13 rounded-full bg-sage text-white flex items-center justify-center shadow-lg shadow-sage/35 active:scale-95 transition cursor-pointer"
+      >
+        <Plus className="w-6 h-6" strokeWidth={2.35} />
+      </button>
+
+      {/* Mobile iPhone Frosted Bottom Tab Bar (5 clean tabs) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 ios-glass border-t border-line/80 pb-safe">
-        <div className="px-2 pt-2 flex items-center justify-around max-w-md mx-auto">
+        <div className="px-1.5 pt-2 grid grid-cols-5 items-center max-w-md mx-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -790,29 +932,22 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded-2xl transition cursor-pointer min-w-[54px] ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-2xl transition cursor-pointer min-w-0 ${
                   active ? 'text-sage' : 'text-ink-muted'
                 }`}
               >
                 <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.25 : 1.75} />
-                <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
+                <span className="text-[10px] font-medium whitespace-nowrap leading-tight">
+                  {item.label}
+                </span>
                 {item.badge > 0 && (
-                  <span className="absolute -top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-peach text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="absolute -top-0.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-peach text-white text-[10px] font-bold flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
               </button>
             );
           })}
-
-          <button
-            type="button"
-            onClick={openQuickAdd}
-            aria-label={t.addEntry}
-            className="w-11 h-11 rounded-[16px] bg-sage text-white flex items-center justify-center shadow-md shadow-sage/25 active:scale-95 transition cursor-pointer shrink-0 ml-1"
-          >
-            <Plus className="w-5 h-5" strokeWidth={2.25} />
-          </button>
         </div>
       </nav>
 
@@ -824,6 +959,7 @@ export default function App() {
         lang={lang}
         categories={categories}
         settings={settings}
+        balances={balances}
         onClose={() => setSheetMode(null)}
         onSaveExpense={handleSaveExpense}
         onDeleteExpense={handleDeleteExpense}
@@ -834,6 +970,9 @@ export default function App() {
         onDeleteDebt={handleDeleteDebt}
         onSaveRakuten={handleSaveRakuten}
         onDeleteRakuten={handleDeleteRakuten}
+        onSaveDining={handleSaveDining}
+        onDeleteDining={handleDeleteDining}
+        onSaveBalance={handleSaveBalance}
       />
 
       {/* Settings Sheet */}

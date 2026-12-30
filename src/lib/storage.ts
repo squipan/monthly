@@ -1,13 +1,32 @@
 import { DEFAULT_SETTINGS } from '../constants';
-import type { Contribution, Debt, Expense, HouseholdSettings, RakutenEntry } from '../types';
+import type {
+  Balances,
+  Contribution,
+  Debt,
+  DiningEntry,
+  DiningMonthMeta,
+  Expense,
+  HouseholdSettings,
+  RakutenEntry,
+} from '../types';
 
 const STORAGE_KEY = 'd_s_kakeibo_local_v1';
+
+export const DEFAULT_BALANCES: Balances = {
+  rakutenBank: 0,
+  cash: 0,
+  updatedAt: 0,
+  updatedBy: '',
+};
 
 export interface LocalSnapshot {
   expenses: Expense[];
   contributions: Contribution[];
   debts: Debt[];
   rakuten: RakutenEntry[];
+  dining: DiningEntry[];
+  diningMeta: DiningMonthMeta[];
+  balances: Balances;
   settings: HouseholdSettings;
 }
 
@@ -20,6 +39,9 @@ export function loadLocalData(): LocalSnapshot {
         contributions: [],
         debts: [],
         rakuten: [],
+        dining: [],
+        diningMeta: [],
+        balances: DEFAULT_BALANCES,
         settings: DEFAULT_SETTINGS,
       };
     }
@@ -29,6 +51,12 @@ export function loadLocalData(): LocalSnapshot {
       contributions: Array.isArray(parsed.contributions) ? parsed.contributions : [],
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
       rakuten: Array.isArray(parsed.rakuten) ? parsed.rakuten : [],
+      dining: Array.isArray(parsed.dining) ? parsed.dining : [],
+      diningMeta: Array.isArray(parsed.diningMeta) ? parsed.diningMeta : [],
+      balances: {
+        ...DEFAULT_BALANCES,
+        ...(parsed.balances || {}),
+      },
       settings: {
         names: { ...DEFAULT_SETTINGS.names, ...(parsed.settings?.names || {}) },
         customCategories: Array.isArray(parsed.settings?.customCategories)
@@ -38,6 +66,10 @@ export function loadLocalData(): LocalSnapshot {
           ...DEFAULT_SETTINGS.defaultDeposits,
           ...(parsed.settings?.defaultDeposits || {}),
         },
+        diningMonthlyBudget:
+          typeof parsed.settings?.diningMonthlyBudget === 'number'
+            ? parsed.settings.diningMonthlyBudget
+            : DEFAULT_SETTINGS.diningMonthlyBudget,
       },
     };
   } catch {
@@ -46,6 +78,9 @@ export function loadLocalData(): LocalSnapshot {
       contributions: [],
       debts: [],
       rakuten: [],
+      dining: [],
+      diningMeta: [],
+      balances: DEFAULT_BALANCES,
       settings: DEFAULT_SETTINGS,
     };
   }

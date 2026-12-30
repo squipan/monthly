@@ -13,9 +13,11 @@ import {
   type Lang,
 } from '../lib/i18n';
 import type {
+  Balances,
   Category,
   Contribution,
   Debt,
+  DiningEntry,
   Expense,
   HouseholdSettings,
   PartyId,
@@ -32,6 +34,7 @@ interface Props {
   lang: Lang;
   categories: Category[];
   settings: HouseholdSettings;
+  balances: Balances;
   onClose: () => void;
   onSaveExpense: (
     data: Omit<Expense, 'id' | 'linkedDebtId' | 'createdAt' | 'createdBy'>,
@@ -57,6 +60,12 @@ interface Props {
   onDeleteDebt: (debt: Debt) => void;
   onSaveRakuten: (year: number, month: number, amount: number, note: string) => Promise<void>;
   onDeleteRakuten: (entry: RakutenEntry) => void;
+  onSaveDining: (
+    data: Omit<DiningEntry, 'id' | 'createdAt' | 'createdBy'>,
+    existing?: DiningEntry,
+  ) => Promise<void>;
+  onDeleteDining: (entry: DiningEntry) => void;
+  onSaveBalance: (account: 'rakutenBank' | 'cash', amount: number) => Promise<void>;
 }
 
 export function EntrySheet({
@@ -66,6 +75,7 @@ export function EntrySheet({
   lang,
   categories,
   settings,
+  balances,
   onClose,
   onSaveExpense,
   onDeleteExpense,
@@ -76,6 +86,9 @@ export function EntrySheet({
   onDeleteDebt,
   onSaveRakuten,
   onDeleteRakuten,
+  onSaveDining,
+  onDeleteDining,
+  onSaveBalance,
 }: Props) {
   const t = STRINGS[lang];
   const [busy, setBusy] = useState(false);
@@ -145,8 +158,21 @@ export function EntrySheet({
     } else if (mode.type === 'rakuten') {
       setAmount(mode.item && mode.item.amount > 0 ? String(mode.item.amount) : '');
       setNote(mode.item?.note || '');
+    } else if (mode.type === 'dining') {
+      if (mode.item) {
+        setAmount(String(mode.item.amount));
+        setDate(mode.item.date);
+        setNote(mode.item.note);
+      } else {
+        setAmount('');
+        setDate(todayISOForMonth(year, month));
+        setNote('');
+      }
+    } else if (mode.type === 'balance') {
+      const val = balances[mode.account] || 0;
+      setAmount(val > 0 ? String(val) : '0');
     }
-  }, [mode, year, month, categories, settings.defaultDeposits]);
+  }, [mode, year, month, categories, settings.defaultDeposits, balances]);
 
   if (!mode) return null;
 
@@ -192,7 +218,11 @@ export function EntrySheet({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const numericAmount = Math.round(parseFloat(amount));
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) return;
+    if (mode.type === 'balance') {
+      if (!Number.isFinite(numericAmount) || numericAmount < 0) return;
+    } else if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return;
+    }
 
     setBusy(true);
     try {
@@ -241,8 +271,21 @@ export function EntrySheet({
           },
           mode.item,
         );
-      } else {
+      } else if (mode.type === 'rakuten') {
         await onSaveRakuten(year, mode.month, numericAmount, note);
+      } else if (mode.type === 'dining') {
+        await onSaveDining(
+          {
+            year: parts.year,
+            month: parts.month,
+            amount: numericAmount,
+            date,
+            note,
+          },
+          mode.item,
+        );
+      } else {
+        await onSaveBalance(mode.account, numericAmount);
       }
       onClose();
     } finally {
@@ -252,7 +295,8 @@ export function EntrySheet({
 
   const partyLabel = (id: PartyId) => getPartyLabel(id, settings.names, lang);
 
-  const isEditing = Boolean(mode.item);
+  const isEditing =
+    mode.type === 'balance' ? false : Boolean(mode.item);
   const title =
     mode.type === 'expense'
       ? isEditing
@@ -264,9 +308,17 @@ export function EntrySheet({
           : t.addDepositTitle
         : mode.type === 'rakuten'
           ? t.rakutenSheetTitle(t.monthsFull[mode.month], year)
-          : isEditing
-            ? t.editDebt
-            : t.addDebtTitle;
+          : mode.type === 'dining'
+            ? isEditing
+              ? t.editDining
+              : t.addDiningTitle(t.monthsFull[month])
+            : mode.type === 'balance'
+              ? mode.account === 'rakutenBank'
+                ? t.rakutenBankLabel
+                : t.cashLabel
+              : isEditing
+                ? t.editDebt
+                : t.addDebtTitle;
 
   return (
     <div
@@ -287,7 +339,7 @@ export function EntrySheet({
         <div className="sticky top-0 bg-paper/95 backdrop-blur-md px-5 pt-4 pb-3 flex items-center justify-between border-b border-line/70 z-10">
           <h2 className="text-base font-bold text-ink">{title}</h2>
           <div className="flex items-center gap-1.5">
-            {isEditing && mode.item && (
+            {isEditing && mode.type !== 'balance' && mode.item && (
               <button
                 type="button"
                 aria-label="Delete entry"
@@ -297,6 +349,7 @@ export function EntrySheet({
                   if (mode.type === 'contribution' && mode.item) onDeleteContribution(mode.item);
                   if (mode.type === 'debt' && mode.item) onDeleteDebt(mode.item);
                   if (mode.type === 'rakuten' && mode.item) onDeleteRakuten(mode.item);
+                  if (mode.type === 'dining' && mode.item) onDeleteDining(mode.item);
                 }}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-rose hover:bg-rose-soft transition cursor-pointer"
               >
@@ -326,7 +379,7 @@ export function EntrySheet({
                 type="number"
                 inputMode="numeric"
                 required
-                min={1}
+                min={mode.type === 'balance' ? 0 : 1}
                 step={1}
                 autoFocus={!isEditing}
                 placeholder="0"
@@ -526,6 +579,10 @@ export function EntrySheet({
                 {t.rakutenStandaloneHint}
               </p>
             </div>
+          ) : mode.type === 'balance' ? (
+            <p className="text-[11px] text-ink-muted px-1 text-center">
+              {t.balanceStandaloneHint}
+            </p>
           ) : mode.type === 'contribution' ? (
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
@@ -556,7 +613,9 @@ export function EntrySheet({
                   placeholder={
                     mode.type === 'expense'
                       ? t.notePlaceholderExpense
-                      : t.notePlaceholderDebt
+                      : mode.type === 'dining'
+                        ? t.diningNotePlaceholder
+                        : t.notePlaceholderDebt
                   }
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
@@ -566,23 +625,33 @@ export function EntrySheet({
             </div>
           )}
 
+          {mode.type === 'dining' && (
+            <p className="text-[11px] text-ink-muted px-1 -mt-2">
+              {t.diningStandaloneHint}
+            </p>
+          )}
+
           <div className="pt-1 pb-safe">
             <button
               type="submit"
-              disabled={busy || !amount}
+              disabled={busy || amount === ''}
               className="w-full py-3.5 rounded-2xl bg-sage text-white text-sm font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
             >
               {busy
                 ? t.saving
                 : mode.type === 'rakuten'
                   ? t.saveRakuten
-                  : isEditing
-                    ? t.saveChanges
-                    : mode.type === 'expense'
-                      ? t.addExpense
-                      : mode.type === 'contribution'
-                        ? t.addDeposit
-                        : t.addDebt}
+                  : mode.type === 'balance'
+                    ? t.saveBalance
+                    : isEditing
+                      ? t.saveChanges
+                      : mode.type === 'expense'
+                        ? t.addExpense
+                        : mode.type === 'contribution'
+                          ? t.addDeposit
+                          : mode.type === 'dining'
+                            ? t.addDining
+                            : t.addDebt}
             </button>
           </div>
         </div>

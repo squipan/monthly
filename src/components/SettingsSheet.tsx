@@ -37,6 +37,9 @@ export function SettingsSheet({
   const [sName, setSName] = useState(settings.names.s);
   const [dDep, setDDep] = useState(String(settings.defaultDeposits.d || ''));
   const [sDep, setSDep] = useState(String(settings.defaultDeposits.s || ''));
+  const [diningBudget, setDiningBudget] = useState(
+    String(settings.diningMonthlyBudget ?? 7500),
+  );
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState<CategoryIconName>('sparkles');
   const [saving, setSaving] = useState(false);
@@ -47,6 +50,7 @@ export function SettingsSheet({
     setSName(settings.names.s);
     setDDep(String(settings.defaultDeposits.d || ''));
     setSDep(String(settings.defaultDeposits.s || ''));
+    setDiningBudget(String(settings.diningMonthlyBudget ?? 7500));
   }, [open, settings]);
 
   if (!open) return null;
@@ -65,6 +69,7 @@ export function SettingsSheet({
           d: Math.max(0, parseInt(dDep, 10) || 0),
           s: Math.max(0, parseInt(sDep, 10) || 0),
         },
+        diningMonthlyBudget: Math.max(0, parseInt(diningBudget, 10) || 7500),
       });
       onClose();
     } finally {
@@ -195,6 +200,18 @@ export function SettingsSheet({
                   type="number"
                   value={sDep}
                   onChange={(e) => setSDep(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-sage"
+                />
+              </label>
+              <label className="space-y-1 col-span-2">
+                <span className="text-[11px] font-medium text-ink-soft">
+                  {t.diningMonthlyBudgetLabel}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={diningBudget}
+                  onChange={(e) => setDiningBudget(e.target.value)}
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-sage"
                 />
               </label>

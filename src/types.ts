@@ -1,6 +1,6 @@
 export type PartyId = 'd' | 's' | 'wallet';
 export type PersonId = 'd' | 's';
-export type TabId = 'expenses' | 'wallet' | 'debts' | 'rakuten';
+export type TabId = 'expenses' | 'wallet' | 'debts' | 'rakuten' | 'dining';
 
 export type CategoryIconName =
   | 'zap'
@@ -81,6 +81,35 @@ export interface RakutenEntry {
   updatedBy: string;
 }
 
+export interface DiningEntry {
+  id: string;
+  year: number;
+  month: number; // 0..11
+  amount: number; // integer JPY
+  date: string; // YYYY-MM-DD
+  note: string;
+  createdAt: number;
+  createdBy: string;
+}
+
+export type DiningMonthAction = 'carry' | 'cashout';
+
+export interface DiningMonthMeta {
+  id: string; // e.g. "2027-01"
+  year: number;
+  month: number; // 0..11
+  action: DiningMonthAction;
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export interface Balances {
+  rakutenBank: number;
+  cash: number;
+  updatedAt: number;
+  updatedBy: string;
+}
+
 export interface HouseholdSettings {
   names: {
     d: string;
@@ -92,10 +121,13 @@ export interface HouseholdSettings {
     d: number;
     s: number;
   };
+  diningMonthlyBudget: number;
 }
 
 export type SheetMode =
   | { type: 'expense'; item?: Expense }
   | { type: 'contribution'; item?: Contribution }
   | { type: 'debt'; item?: Debt; defaultFrom?: PartyId; defaultTo?: PartyId }
-  | { type: 'rakuten'; month: number; item?: RakutenEntry };
+  | { type: 'rakuten'; month: number; item?: RakutenEntry }
+  | { type: 'dining'; item?: DiningEntry }
+  | { type: 'balance'; account: 'rakutenBank' | 'cash' };

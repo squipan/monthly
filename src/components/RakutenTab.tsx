@@ -1,17 +1,27 @@
-import { CreditCard, Plus } from 'lucide-react';
+import { Banknote, CreditCard, Landmark, Plus } from 'lucide-react';
 import { formatYen, MONTHS_JP } from '../constants';
 import { STRINGS, type Lang } from '../lib/i18n';
-import type { RakutenEntry } from '../types';
+import type { Balances, RakutenEntry } from '../types';
 
 interface Props {
   year: number;
   lang: Lang;
+  balances: Balances;
   entries: RakutenEntry[];
+  onEditBalance: (account: 'rakutenBank' | 'cash') => void;
   onEditMonth: (month: number, existing?: RakutenEntry) => void;
 }
 
-export function RakutenTab({ year, lang, entries, onEditMonth }: Props) {
+export function RakutenTab({
+  year,
+  lang,
+  balances,
+  entries,
+  onEditBalance,
+  onEditMonth,
+}: Props) {
   const t = STRINGS[lang];
+  const combined = (balances.rakutenBank || 0) + (balances.cash || 0);
 
   const byMonth = new Map<number, RakutenEntry>();
   for (const e of entries) {
@@ -25,6 +35,58 @@ export function RakutenTab({ year, lang, entries, onEditMonth }: Props) {
 
   return (
     <div className="animate-fade-up space-y-5">
+      {/* Standalone Current Balances (Rakuten Bank + Cash) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-0.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            {t.balancesTitle}
+          </h3>
+          <span className="text-[11px] font-medium text-ink-soft tabular-nums">
+            {t.combinedTotal}: <strong className="text-ink">{formatYen(combined)}</strong>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onEditBalance('rakutenBank')}
+            className="text-left kakeibo-card rounded-[24px] p-4 hover:border-line-strong active:scale-[0.99] transition cursor-pointer space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-ink-soft truncate">
+                {t.rakutenBankLabel}
+              </span>
+              <div className="w-7 h-7 rounded-xl bg-[#FBF0ED] text-[#C26759] flex items-center justify-center shrink-0">
+                <Landmark className="w-3.5 h-3.5" strokeWidth={2} />
+              </div>
+            </div>
+            <div className="text-lg sm:text-xl font-bold tabular-nums tracking-tight text-ink">
+              {formatYen(balances.rakutenBank || 0)}
+            </div>
+            <div className="text-[10px] text-ink-muted">{t.tapToUpdate}</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onEditBalance('cash')}
+            className="text-left kakeibo-card rounded-[24px] p-4 hover:border-line-strong active:scale-[0.99] transition cursor-pointer space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-ink-soft truncate">
+                {t.cashLabel}
+              </span>
+              <div className="w-7 h-7 rounded-xl bg-sage-soft text-sage flex items-center justify-center shrink-0">
+                <Banknote className="w-3.5 h-3.5" strokeWidth={2} />
+              </div>
+            </div>
+            <div className="text-lg sm:text-xl font-bold tabular-nums tracking-tight text-ink">
+              {formatYen(balances.cash || 0)}
+            </div>
+            <div className="text-[10px] text-ink-muted">{t.tapToUpdate}</div>
+          </button>
+        </div>
+      </div>
+
       {/* Warm Rakuten Hero Card */}
       <div className="rounded-[28px] kakeibo-hero border border-line bg-gradient-to-br from-[#FFFFFF] via-[#FDF7F5] to-[#FBF0ED] p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">

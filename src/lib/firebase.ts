@@ -24,7 +24,17 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { DEFAULT_SETTINGS, makeId } from '../constants';
-import type { Contribution, Debt, Expense, HouseholdSettings, RakutenEntry } from '../types';
+import type {
+  Balances,
+  Contribution,
+  Debt,
+  DiningEntry,
+  DiningMonthAction,
+  DiningMonthMeta,
+  Expense,
+  HouseholdSettings,
+  RakutenEntry,
+} from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
@@ -117,12 +127,17 @@ export async function logoutFirebase(): Promise<void> {
   await signOut(auth);
 }
 
-function householdCol(name: 'expenses' | 'contributions' | 'debts' | 'rakuten') {
+function householdCol(
+  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta',
+) {
   if (!db) throw new Error('Firestore not initialized.');
   return collection(db, 'households', HOUSEHOLD_ID, name);
 }
 
-function householdDoc(name: 'expenses' | 'contributions' | 'debts' | 'rakuten', id: string) {
+function householdDoc(
+  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta',
+  id: string,
+) {
   if (!db) throw new Error('Firestore not initialized.');
   return doc(db, 'households', HOUSEHOLD_ID, name, id);
 }
@@ -132,11 +147,19 @@ function settingsDoc() {
   return doc(db, 'households', HOUSEHOLD_ID, 'settings', 'household');
 }
 
+function balancesDoc() {
+  if (!db) throw new Error('Firestore not initialized.');
+  return doc(db, 'households', HOUSEHOLD_ID, 'settings', 'balances');
+}
+
 export function subscribeHouseholdData(handlers: {
   onExpenses: (items: Expense[]) => void;
   onContributions: (items: Contribution[]) => void;
   onDebts: (items: Debt[]) => void;
   onRakuten: (items: RakutenEntry[]) => void;
+  onDining: (items: DiningEntry[]) => void;
+  onDiningMeta: (items: DiningMonthMeta[]) => void;
+  onBalances: (balances: Balances) => void;
   onSettings: (settings: HouseholdSettings) => void;
   onError: (err: Error) => void;
 }): () => void {
@@ -182,6 +205,48 @@ export function subscribeHouseholdData(handlers: {
   );
 
   const unsub5 = onSnapshot(
+    householdCol('dining'),
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<DiningEntry, 'id'>),
+      }));
+      handlers.onDining(items);
+    },
+    (err) => handlers.onError(err),
+  );
+
+  const unsub6 = onSnapshot(
+    householdCol('diningMeta'),
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<DiningMonthMeta, 'id'>),
+      }));
+      handlers.onDiningMeta(items);
+    },
+    (err) => handlers.onError(err),
+  );
+
+  const unsub7 = onSnapshot(
+    balancesDoc(),
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() as Partial<Balances>;
+        handlers.onBalances({
+          rakutenBank: typeof data.rakutenBank === 'number' ? data.rakutenBank : 0,
+          cash: typeof data.cash === 'number' ? data.cash : 0,
+          updatedAt: data.updatedAt ?? 0,
+          updatedBy: data.updatedBy ?? '',
+        });
+      } else {
+        handlers.onBalances({ rakutenBank: 0, cash: 0, updatedAt: 0, updatedBy: '' });
+      }
+    },
+    (err) => handlers.onError(err),
+  );
+
+  const unsub8 = onSnapshot(
     settingsDoc(),
     (snap) => {
       if (snap.exists()) {
@@ -193,6 +258,10 @@ export function subscribeHouseholdData(handlers: {
             ...DEFAULT_SETTINGS.defaultDeposits,
             ...(data.defaultDeposits || {}),
           },
+          diningMonthlyBudget:
+            typeof data.diningMonthlyBudget === 'number'
+              ? data.diningMonthlyBudget
+              : DEFAULT_SETTINGS.diningMonthlyBudget,
         });
       } else {
         handlers.onSettings(DEFAULT_SETTINGS);
@@ -207,6 +276,9 @@ export function subscribeHouseholdData(handlers: {
     unsub3();
     unsub4();
     unsub5();
+    unsub6();
+    unsub7();
+    unsub8();
   };
 }
 
@@ -366,6 +438,46 @@ export async function fbSaveRakuten(
 
 export async function fbDeleteRakuten(id: string): Promise<void> {
   await deleteDoc(householdDoc('rakuten', id));
+}
+
+export async function fbSaveDining(
+  data: Omit<DiningEntry, 'id' | 'createdAt' | 'createdBy'>,
+  existing: DiningEntry | undefined,
+  userEmail: string,
+): Promise<void> {
+  const id = existing?.id || makeId('din');
+  const payload: Omit<DiningEntry, 'id'> = {
+    ...data,
+    note: data.note.trim(),
+    createdAt: existing?.createdAt ?? Date.now(),
+    createdBy: existing?.createdBy ?? userEmail,
+  };
+  await setDoc(householdDoc('dining', id), payload);
+}
+
+export async function fbDeleteDining(id: string): Promise<void> {
+  await deleteDoc(householdDoc('dining', id));
+}
+
+export async function fbSaveDiningMonthAction(
+  year: number,
+  month: number,
+  action: DiningMonthAction,
+  userEmail: string,
+): Promise<void> {
+  const id = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const payload: Omit<DiningMonthMeta, 'id'> = {
+    year,
+    month,
+    action,
+    updatedAt: Date.now(),
+    updatedBy: userEmail,
+  };
+  await setDoc(householdDoc('diningMeta', id), payload);
+}
+
+export async function fbSaveBalances(balances: Balances): Promise<void> {
+  await setDoc(balancesDoc(), balances);
 }
 
 export async function fbSaveSettings(settings: HouseholdSettings): Promise<void> {

@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
     d: 70000,
     s: 65000,
   },
+  diningMonthlyBudget: 7500,
 };
 
 export const PARTY_META: Record<
