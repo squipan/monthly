@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, LogOut, Plus, Trash2, X } from 'lucide-react';
+import { Cloud, CloudOff, LogOut, Moon, Plus, Sun, Trash2, X } from 'lucide-react';
 import { CUSTOM_CATEGORY_SWATCHES, makeId } from '../constants';
 import { isFirebaseConfigured } from '../lib/firebase';
 import { STRINGS, type Lang } from '../lib/i18n';
+import type { Theme } from '../lib/theme';
 import type { Category, CategoryIconName, HouseholdSettings } from '../types';
 import { CategoryIcon } from './CategoryIcon';
 import { LanguageToggle } from './LanguageToggle';
@@ -11,6 +12,8 @@ interface Props {
   open: boolean;
   lang: Lang;
   onChangeLang: (lang: Lang) => void;
+  theme: Theme;
+  onChangeTheme: (theme: Theme) => void;
   settings: HouseholdSettings;
   userEmail: string | null;
   onClose: () => void;
@@ -26,6 +29,8 @@ export function SettingsSheet({
   open,
   lang,
   onChangeLang,
+  theme,
+  onChangeTheme,
   settings,
   userEmail,
   onClose,
@@ -139,10 +144,46 @@ export function SettingsSheet({
         </div>
 
         <div className="p-5 space-y-6">
-          {/* Language Toggle */}
-          <div className="rounded-2xl bg-cream border border-line p-3.5 flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-ink">{t.language}</span>
-            <LanguageToggle lang={lang} onChange={onChangeLang} />
+          {/* Language & Appearance Toggles */}
+          <div className="space-y-2.5">
+            <div className="rounded-2xl bg-cream border border-line p-3.5 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-ink">{t.language}</span>
+              <LanguageToggle lang={lang} onChange={onChangeLang} />
+            </div>
+
+            <div className="rounded-2xl bg-cream border border-line p-3.5 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-ink">{t.appearance}</span>
+              <div
+                role="group"
+                aria-label={t.appearance}
+                className="inline-flex items-center rounded-full bg-cream-deep/90 border border-line p-0.5 text-[11px] font-semibold"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeTheme('light')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition cursor-pointer ${
+                    theme === 'light'
+                      ? 'bg-paper text-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink-soft'
+                  }`}
+                >
+                  <Sun className="w-3 h-3" />
+                  {t.lightMode}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeTheme('dark')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition cursor-pointer ${
+                    theme === 'dark'
+                      ? 'bg-paper text-ink shadow-sm'
+                      : 'text-ink-muted hover:text-ink-soft'
+                  }`}
+                >
+                  <Moon className="w-3 h-3" />
+                  {t.darkMode}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Sync Status */}
@@ -284,7 +325,7 @@ export function SettingsSheet({
                 <button
                   type="button"
                   onClick={handleAddCategory}
-                  className="px-3.5 rounded-xl bg-ink text-white text-xs font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
+                  className="px-3.5 rounded-xl bg-ink text-on-ink text-xs font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {t.addBtn}

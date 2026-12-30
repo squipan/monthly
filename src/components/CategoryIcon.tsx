@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   Car,
   CreditCard,
@@ -60,8 +61,14 @@ export function CategoryIcon({ category, size = 'md' }: Props) {
 
   return (
     <div
-      className={`${box} flex items-center justify-center shrink-0 transition-transform`}
-      style={{ backgroundColor: category.bg, color: category.color }}
+      className={`cat-badge ${box} flex items-center justify-center shrink-0 transition-transform`}
+      style={
+        {
+          backgroundColor: category.bg,
+          color: category.color,
+          '--cat-color': category.color,
+        } as CSSProperties
+      }
     >
       {renderCategoryGlyph(category.icon, glyph)}
     </div>

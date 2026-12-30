@@ -104,10 +104,8 @@ export function DiningTab({
     const isNear = !isOver && calc.available > 0 && calc.spent / calc.available >= 0.8;
 
     const barColor = isOver ? '#B95D68' : isNear ? '#C28A2E' : meta.dot;
-    const cardBg = isS
-      ? 'bg-gradient-to-br from-[#FFFFFF] via-[#FFF9F6] to-[#FCEFE9]'
-      : 'bg-gradient-to-br from-[#FFFFFF] via-[#F7FBF9] to-[#EBF3F0]';
-    const borderColor = isS ? '#F0D5C8' : '#CFE1DB';
+    const cardBg = isS ? 'hero-dining-s' : 'hero-dining-d';
+    const borderColor = isS ? 'var(--color-peach-border)' : 'var(--color-sage-border)';
 
     return (
       <div
@@ -180,8 +178,8 @@ export function DiningTab({
                 className="px-2.5 py-1 rounded-full transition cursor-pointer"
                 style={
                   calc.action === 'carry'
-                    ? { backgroundColor: meta.color, color: '#FFFFFF' }
-                    : { color: '#6E665C' }
+                    ? { backgroundColor: meta.dot, color: 'var(--color-on-ink)' }
+                    : { color: 'var(--color-ink-soft)' }
                 }
               >
                 {t.diningCarryOver}
@@ -230,7 +228,7 @@ export function DiningTab({
               onClick={() => onSelectMonth(idx)}
               className={`relative shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
                 active
-                  ? 'bg-ink text-white shadow-sm'
+                  ? 'bg-ink text-on-ink shadow-sm'
                   : 'bg-paper border border-line text-ink-soft hover:text-ink hover:border-line-strong'
               }`}
             >

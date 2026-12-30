@@ -40,7 +40,7 @@ export function DebtsTab({
     <div className="animate-fade-up space-y-5">
       {/* Carry-over Notice */}
       {carriedUnpaid.length > 0 && (
-        <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] px-4 py-3 flex items-start gap-2.5 text-xs text-ink">
+        <div className="rounded-2xl bg-honey-soft border border-honey-border px-4 py-3 flex items-start gap-2.5 text-xs text-ink">
           <Info className="w-4 h-4 text-honey shrink-0 mt-0.5" />
           <p className="leading-relaxed">{t.carryOverNotice(carriedUnpaid.length)}</p>
         </div>

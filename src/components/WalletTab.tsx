@@ -57,7 +57,7 @@ export function WalletTab({
   return (
     <div className="animate-fade-up space-y-5">
       {/* Shared Wallet Hero Card */}
-      <div className="rounded-[28px] kakeibo-hero border border-line bg-gradient-to-br from-[#FFFFFF] via-[#F7F8FC] to-[#F3F7F5] p-5 sm:p-6 space-y-5">
+      <div className="rounded-[28px] kakeibo-hero border border-line hero-wallet p-5 sm:p-6 space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-ink-soft">

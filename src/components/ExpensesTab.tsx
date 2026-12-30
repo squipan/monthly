@@ -82,7 +82,7 @@ export function ExpensesTab({
               onClick={() => onSelectMonth(idx)}
               className={`relative shrink-0 px-3.5 py-2 rounded-full text-xs font-semibold transition cursor-pointer ${
                 active
-                  ? 'bg-ink text-white shadow-sm'
+                  ? 'bg-ink text-on-ink shadow-sm'
                   : 'bg-paper border border-line text-ink-soft hover:text-ink hover:border-line-strong'
               }`}
             >
@@ -96,7 +96,7 @@ export function ExpensesTab({
       </div>
 
       {/* Warm Hero Summary Card */}
-      <div className="rounded-[28px] kakeibo-hero border border-line bg-gradient-to-br from-[#FFFFFF] via-[#FBFDFB] to-[#F3F7F5] p-5 sm:p-6 space-y-4">
+      <div className="rounded-[28px] kakeibo-hero border border-line hero-expenses p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-ink-soft flex items-center gap-1.5">

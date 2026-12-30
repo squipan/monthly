@@ -150,7 +150,7 @@ export function AuthScreen({ lang, onChangeLang, onContinueLocal }: Props) {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] p-3.5 space-y-1.5 text-xs">
+            <div className="rounded-2xl bg-honey-soft border border-honey-border p-3.5 space-y-1.5 text-xs">
               <div className="flex items-center gap-1.5 font-semibold text-honey">
                 <Cloud className="w-4 h-4" />
                 {t.firebaseNotConnected}

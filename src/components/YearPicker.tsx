@@ -109,7 +109,7 @@ export function YearPicker({ year, lang, onChange }: Props) {
             <button
               type="button"
               onClick={handleJump}
-              className="shrink-0 px-3 rounded-xl bg-ink text-white text-xs font-semibold cursor-pointer hover:opacity-90"
+              className="shrink-0 px-3 rounded-xl bg-ink text-on-ink text-xs font-semibold cursor-pointer hover:opacity-90"
             >
               {t.go}
             </button>

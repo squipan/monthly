@@ -29,6 +29,7 @@ import {
   STRINGS,
   type Lang,
 } from './lib/i18n';
+import { loadInitialTheme, saveTheme, type Theme } from './lib/theme';
 import {
   fbDeleteBalanceTx,
   fbDeleteContribution,
@@ -87,6 +88,12 @@ export default function App() {
   const handleChangeLang = (next: Lang) => {
     setLang(next);
     saveLang(next);
+  };
+
+  const [theme, setTheme] = useState<Theme>(() => loadInitialTheme());
+  const handleChangeTheme = (next: Theme) => {
+    setTheme(next);
+    saveTheme(next);
   };
 
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
@@ -963,7 +970,7 @@ export default function App() {
         {/* Optional Local Mode Notice */}
         {!isFirebaseConfigured && (
           <div className="max-w-4xl w-full mx-auto px-4 sm:px-6 pt-3">
-            <div className="rounded-2xl bg-honey-soft/80 border border-[#F0DFB8] px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-ink-soft">
+            <div className="rounded-2xl bg-honey-soft/80 border border-honey-border px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-ink-soft">
               <span className="flex items-center gap-1.5 min-w-0">
                 <CloudOff className="w-3.5 h-3.5 text-honey shrink-0" />
                 <span className="truncate">{t.localModeBanner}</span>
@@ -1128,6 +1135,8 @@ export default function App() {
         open={settingsOpen}
         lang={lang}
         onChangeLang={handleChangeLang}
+        theme={theme}
+        onChangeTheme={handleChangeTheme}
         settings={settings}
         userEmail={user?.email ?? null}
         onClose={() => setSettingsOpen(false)}
@@ -1157,7 +1166,7 @@ export default function App() {
       {/* Soft Floating Toast */}
       {toast && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-fade-up pointer-events-none">
-          <div className="rounded-full bg-ink text-white text-xs font-medium px-4 py-2 shadow-lg whitespace-nowrap">
+          <div className="rounded-full bg-ink text-on-ink text-xs font-medium px-4 py-2 shadow-lg whitespace-nowrap">
             {toast}
           </div>
         </div>

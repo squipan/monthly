@@ -53,6 +53,9 @@ export const STRINGS = {
     localModeBanner: 'Local Mode — saved in this browser until Firebase keys are added.',
     settings: 'Settings',
     language: 'Language',
+    appearance: 'Appearance',
+    lightMode: 'Light',
+    darkMode: 'Dark',
 
     // Year picker
     chooseYear: 'Choose Year',
@@ -328,6 +331,9 @@ export const STRINGS = {
     localModeBanner: 'ローカルモード — Firebaseキーを設定するまでこのブラウザに保存されます。',
     settings: '設定',
     language: '言語',
+    appearance: 'テーマ',
+    lightMode: 'ライト',
+    darkMode: 'ダーク',
 
     // Year picker
     chooseYear: '年を選択',

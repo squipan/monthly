@@ -530,9 +530,9 @@ export function EntrySheet({
                                 borderColor: meta.dot,
                               }
                             : {
-                                backgroundColor: '#FFFFFF',
-                                color: '#6E665C',
-                                borderColor: '#ECE7DF',
+                                backgroundColor: 'var(--color-paper)',
+                                color: 'var(--color-ink-soft)',
+                                borderColor: 'var(--color-line)',
                               }
                         }
                       >
@@ -669,9 +669,9 @@ export function EntrySheet({
                               borderColor: meta.dot,
                             }
                           : {
-                              backgroundColor: '#FFFFFF',
-                              color: '#6E665C',
-                              borderColor: '#ECE7DF',
+                              backgroundColor: 'var(--color-paper)',
+                              color: 'var(--color-ink-soft)',
+                              borderColor: 'var(--color-line)',
                             }
                       }
                     >
@@ -692,7 +692,7 @@ export function EntrySheet({
                   prev === 'cash-to-bank' ? 'bank-to-cash' : 'cash-to-bank',
                 )
               }
-              className="w-full py-3 px-4 rounded-2xl bg-sage-soft border border-[#CFE1DB] text-sage text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition cursor-pointer"
+              className="w-full py-3 px-4 rounded-2xl bg-sage-soft border border-sage-border text-sage text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition cursor-pointer"
             >
               <span>
                 {transferDir === 'cash-to-bank' ? t.cashToBank : t.bankToCash}
@@ -713,14 +713,14 @@ export function EntrySheet({
                 const isLow = after < RAKUTEN_MIN_BALANCE;
                 const diff = RAKUTEN_MIN_BALANCE - after;
                 return isLow ? (
-                  <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] px-3.5 py-2.5 flex items-start gap-2 text-xs text-ink">
+                  <div className="rounded-2xl bg-honey-soft border border-honey-border px-3.5 py-2.5 flex items-start gap-2 text-xs text-ink">
                     <AlertTriangle className="w-4 h-4 text-honey shrink-0 mt-0.5" />
                     <span className="tabular-nums font-medium leading-relaxed">
                       {t.rakutenProjectedLow(formatYen(after), formatYen(diff))}
                     </span>
                   </div>
                 ) : (
-                  <div className="rounded-2xl bg-sage-soft/75 border border-[#CFE1DB] px-3.5 py-2 flex items-center gap-2 text-xs text-sage font-medium">
+                  <div className="rounded-2xl bg-sage-soft/75 border border-sage-border px-3.5 py-2 flex items-center gap-2 text-xs text-sage font-medium">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span className="tabular-nums">
                       {t.rakutenProjectedSafe(formatYen(after))}

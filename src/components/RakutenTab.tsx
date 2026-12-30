@@ -84,7 +84,7 @@ export function RakutenTab({
                 <span className="text-[11px] font-semibold text-ink-soft truncate">
                   {t.rakutenBankLabel}
                 </span>
-                <div className="w-7 h-7 rounded-xl bg-[#FBF0ED] text-[#C26759] flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-xl bg-coral-soft text-coral flex items-center justify-center shrink-0">
                   <Landmark className="w-3.5 h-3.5" strokeWidth={2} />
                 </div>
               </div>
@@ -97,7 +97,7 @@ export function RakutenTab({
             <button
               type="button"
               onClick={onOpenBankDeposit}
-              className="w-full py-1.5 rounded-xl bg-[#FBF0ED] text-[#C26759] border border-[#F0D5C8] text-[11px] font-semibold flex items-center justify-center gap-1 hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
+              className="w-full py-1.5 rounded-xl bg-coral-soft text-coral border border-peach-border text-[11px] font-semibold flex items-center justify-center gap-1 hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
             >
               <ArrowDownLeft className="w-3.5 h-3.5" />
               {t.bankDepositBtn}
@@ -128,7 +128,7 @@ export function RakutenTab({
             <button
               type="button"
               onClick={onOpenTransfer}
-              className="w-full py-1.5 rounded-xl bg-sage-soft text-sage border border-[#CFE1DB] text-[11px] font-semibold flex items-center justify-center gap-1 hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
+              className="w-full py-1.5 rounded-xl bg-sage-soft text-sage border border-sage-border text-[11px] font-semibold flex items-center justify-center gap-1 hover:opacity-90 active:scale-[0.98] transition cursor-pointer"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               {t.transferBtn}
@@ -138,14 +138,14 @@ export function RakutenTab({
 
         {/* Subtle ¥1,000,000 Tier Alert / Confirmation */}
         {belowMin ? (
-          <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] px-3.5 py-2.5 flex items-center gap-2 text-xs text-ink">
+          <div className="rounded-2xl bg-honey-soft border border-honey-border px-3.5 py-2.5 flex items-center gap-2 text-xs text-ink">
             <AlertTriangle className="w-4 h-4 text-honey shrink-0" />
             <span className="tabular-nums font-medium">
               {t.rakutenGoalLow(formatYen(minDiff))}
             </span>
           </div>
         ) : bankAmt >= RAKUTEN_MIN_BALANCE ? (
-          <div className="rounded-2xl bg-sage-soft/75 border border-[#CFE1DB] px-3.5 py-2 flex items-center gap-2 text-[11px] text-sage font-medium">
+          <div className="rounded-2xl bg-sage-soft/75 border border-sage-border px-3.5 py-2 flex items-center gap-2 text-[11px] text-sage font-medium">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             <span>{t.rakutenGoalOk}</span>
           </div>
@@ -153,7 +153,7 @@ export function RakutenTab({
       </div>
 
       {/* Warm Rakuten Hero Card (Monthly Card Spending) */}
-      <div className="rounded-[28px] kakeibo-hero border border-line bg-gradient-to-br from-[#FFFFFF] via-[#FDF7F5] to-[#FBF0ED] p-5 sm:p-6 space-y-4">
+      <div className="rounded-[28px] kakeibo-hero border border-line hero-rakuten p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-ink-soft">
@@ -163,7 +163,7 @@ export function RakutenTab({
               {formatYen(yearTotal)}
             </div>
           </div>
-          <div className="w-11 h-11 rounded-2xl bg-[#FBF0ED] text-[#C26759] border border-[#F0D5C8] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-coral-soft text-coral border border-peach-border flex items-center justify-center shrink-0">
             <CreditCard className="w-5 h-5" strokeWidth={1.85} />
           </div>
         </div>
@@ -217,7 +217,7 @@ export function RakutenTab({
                   <div
                     className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 text-xs font-bold tabular-nums ${
                       hasValue
-                        ? 'bg-[#FBF0ED] text-[#C26759]'
+                        ? 'bg-coral-soft text-coral'
                         : 'bg-cream-deep/80 text-ink-muted'
                     }`}
                   >
@@ -284,7 +284,7 @@ export function RakutenTab({
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                         isDeposit
-                          ? 'bg-[#FBF0ED] text-[#C26759]'
+                          ? 'bg-coral-soft text-coral'
                           : 'bg-sage-soft text-sage'
                       }`}
                     >

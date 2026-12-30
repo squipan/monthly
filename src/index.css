@@ -10,20 +10,71 @@
   --color-line: #ECE7DF;
   --color-line-strong: #DFD8CD;
   --color-ink: #2E2A26;
+  --color-on-ink: #FFFFFF;
   --color-ink-soft: #6E665C;
   --color-ink-muted: #9D958B;
 
   /* Soft botanical party accents */
   --color-sage: #4F7E71;
+  --color-sage-ink: #4F7E71;
   --color-sage-soft: #EBF3F0;
+  --color-sage-border: #CFE1DB;
+
   --color-peach: #C47660;
   --color-peach-soft: #FCEFE9;
+  --color-peach-border: #F0D5C8;
+
+  --color-coral: #C26759;
+  --color-coral-soft: #FBF0ED;
+
   --color-iris: #6675B2;
   --color-iris-soft: #EEF0FA;
+  --color-iris-border: #D6DCF0;
+
   --color-honey: #B9822B;
   --color-honey-soft: #FCF5E6;
+  --color-honey-border: #F0DFB8;
+
   --color-rose-soft: #FCEEEF;
   --color-rose: #B95D68;
+}
+
+/* Warm, balanced Japanese-minimal Dark Mode (per-device toggle) */
+:root.dark {
+  color-scheme: dark;
+
+  --color-cream: #161513;
+  --color-cream-deep: #24211D;
+  --color-paper: #1F1C19;
+  --color-line: #312C27;
+  --color-line-strong: #443E37;
+  --color-ink: #F1ECE5;
+  --color-on-ink: #1B1815;
+  --color-ink-soft: #B9B0A4;
+  --color-ink-muted: #8A8176;
+
+  --color-sage: #5B8F80;
+  --color-sage-ink: #84BBAE;
+  --color-sage-soft: #1E2E29;
+  --color-sage-border: #314C43;
+
+  --color-peach: #E29B86;
+  --color-peach-soft: #33221D;
+  --color-peach-border: #55382E;
+
+  --color-coral: #E29487;
+  --color-coral-soft: #352320;
+
+  --color-iris: #96A6E0;
+  --color-iris-soft: #202536;
+  --color-iris-border: #37405D;
+
+  --color-honey: #E0B25E;
+  --color-honey-soft: #2E2617;
+  --color-honey-border: #4E3F22;
+
+  --color-rose-soft: #342023;
+  --color-rose: #E58C96;
 }
 
 @layer base {
@@ -35,6 +86,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overscroll-behavior-y: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   * {
@@ -47,11 +99,17 @@
 }
 
 .kakeibo-card {
-  background-color: #ffffff;
-  border: 1px solid #ece7df;
+  background-color: var(--color-paper);
+  border: 1px solid var(--color-line);
   box-shadow:
     0 1px 2px rgba(46, 42, 38, 0.03),
     0 6px 20px -12px rgba(46, 42, 38, 0.08);
+}
+
+:root.dark .kakeibo-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 24px -12px rgba(0, 0, 0, 0.45);
 }
 
 .kakeibo-hero {
@@ -60,10 +118,67 @@
     0 14px 36px -18px rgba(79, 126, 113, 0.16);
 }
 
+:root.dark .kakeibo-hero {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    0 16px 38px -18px rgba(0, 0, 0, 0.55);
+}
+
+/* Theme-aware soft hero gradients */
+.hero-expenses {
+  background-image: linear-gradient(135deg, #ffffff 0%, #fbfdfb 55%, #f3f7f5 100%);
+}
+:root.dark .hero-expenses {
+  background-image: linear-gradient(135deg, #24211d 0%, #1e2522 55%, #1d2a25 100%);
+}
+
+.hero-wallet {
+  background-image: linear-gradient(135deg, #ffffff 0%, #f7f8fc 55%, #f3f7f5 100%);
+}
+:root.dark .hero-wallet {
+  background-image: linear-gradient(135deg, #24211d 0%, #1f2330 55%, #1e2925 100%);
+}
+
+.hero-rakuten {
+  background-image: linear-gradient(135deg, #ffffff 0%, #fdf7f5 55%, #fbf0ed 100%);
+}
+:root.dark .hero-rakuten {
+  background-image: linear-gradient(135deg, #25211e 0%, #2b211f 55%, #342320 100%);
+}
+
+.hero-dining-s {
+  background-image: linear-gradient(135deg, #ffffff 0%, #fff9f6 55%, #fcefe9 100%);
+}
+:root.dark .hero-dining-s {
+  background-image: linear-gradient(135deg, #25211e 0%, #2c221f 55%, #35241f 100%);
+}
+
+.hero-dining-d {
+  background-image: linear-gradient(135deg, #ffffff 0%, #f7fbf9 55%, #ebf3f0 100%);
+}
+:root.dark .hero-dining-d {
+  background-image: linear-gradient(135deg, #23211e 0%, #1f2824 55%, #1d2e29 100%);
+}
+
+/* Readable accent text in dark mode */
+:root.dark .text-sage {
+  color: var(--color-sage-ink);
+}
+
+/* Category icon badges stay balanced in dark mode (including custom categories) */
+:root.dark .cat-badge {
+  background-color: color-mix(in srgb, var(--cat-color) 20%, transparent) !important;
+  color: color-mix(in srgb, var(--cat-color) 75%, #ffffff) !important;
+}
+
 .ios-glass {
   background-color: rgba(255, 255, 255, 0.84);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+:root.dark .ios-glass {
+  background-color: rgba(27, 25, 22, 0.84);
 }
 
 .pb-safe {
@@ -118,4 +233,11 @@
     radial-gradient(at 10% 0%, rgba(235, 243, 240, 0.85) 0px, transparent 50%),
     radial-gradient(at 92% 4%, rgba(252, 239, 233, 0.72) 0px, transparent 48%),
     radial-gradient(at 50% 100%, rgba(238, 240, 250, 0.5) 0px, transparent 50%);
+}
+
+:root.dark .ambient-canvas {
+  background-image:
+    radial-gradient(at 10% 0%, rgba(62, 102, 90, 0.16) 0px, transparent 48%),
+    radial-gradient(at 92% 4%, rgba(168, 104, 84, 0.12) 0px, transparent 46%),
+    radial-gradient(at 50% 100%, rgba(92, 106, 160, 0.1) 0px, transparent 50%);
 }

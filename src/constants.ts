@@ -40,22 +40,22 @@ export const PARTY_META: Record<
   { color: string; bg: string; border: string; dot: string }
 > = {
   d: {
-    color: '#4F7E71',
-    bg: '#EBF3F0',
-    border: '#CFE1DB',
-    dot: '#5B8F80',
+    color: 'var(--color-sage-ink)',
+    bg: 'var(--color-sage-soft)',
+    border: 'var(--color-sage-border)',
+    dot: 'var(--color-sage)',
   },
   s: {
-    color: '#C47660',
-    bg: '#FCEFE9',
-    border: '#F0D5C8',
-    dot: '#CF816B',
+    color: 'var(--color-peach)',
+    bg: 'var(--color-peach-soft)',
+    border: 'var(--color-peach-border)',
+    dot: 'var(--color-peach)',
   },
   wallet: {
-    color: '#6675B2',
-    bg: '#EEF0FA',
-    border: '#D6DCF0',
-    dot: '#7382BF',
+    color: 'var(--color-iris)',
+    bg: 'var(--color-iris-soft)',
+    border: 'var(--color-iris-border)',
+    dot: 'var(--color-iris)',
   },
 };
 
