@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ArrowRight, CheckCircle2, Trash2, X } from 'lucide-react';
 import {
   DEBT_DIRECTIONS,
   formatYen,
   PARTY_META,
+  RAKUTEN_MIN_BALANCE,
   todayISOForMonth,
 } from '../constants';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../lib/i18n';
 import type {
   Balances,
+  BalanceTx,
   Category,
   Contribution,
   Debt,
@@ -58,7 +60,13 @@ interface Props {
     existing?: Debt,
   ) => Promise<void>;
   onDeleteDebt: (debt: Debt) => void;
-  onSaveRakuten: (year: number, month: number, amount: number, note: string) => Promise<void>;
+  onSaveRakuten: (
+    year: number,
+    month: number,
+    amount: number,
+    note: string,
+    previousAmount: number,
+  ) => Promise<void>;
   onDeleteRakuten: (entry: RakutenEntry) => void;
   onSaveDining: (
     data: Omit<DiningEntry, 'id' | 'createdAt' | 'createdBy'>,
@@ -66,6 +74,9 @@ interface Props {
   ) => Promise<void>;
   onDeleteDining: (entry: DiningEntry) => void;
   onSaveBalance: (account: 'rakutenBank' | 'cash', amount: number) => Promise<void>;
+  onSaveBalanceTx: (
+    tx: Omit<BalanceTx, 'id' | 'createdAt' | 'createdBy'>,
+  ) => Promise<void>;
 }
 
 export function EntrySheet({
@@ -89,6 +100,7 @@ export function EntrySheet({
   onSaveDining,
   onDeleteDining,
   onSaveBalance,
+  onSaveBalanceTx,
 }: Props) {
   const t = STRINGS[lang];
   const [busy, setBusy] = useState(false);
@@ -109,6 +121,14 @@ export function EntrySheet({
   // Debt form state (default: Wallet → S)
   const [from, setFrom] = useState<PartyId>('wallet');
   const [to, setTo] = useState<PartyId>('s');
+
+  // Dining person state (default: S)
+  const [diningWho, setDiningWho] = useState<PersonId>('s');
+
+  // Balance transfer direction (default: Cash → Rakuten Bank)
+  const [transferDir, setTransferDir] = useState<'cash-to-bank' | 'bank-to-cash'>(
+    'cash-to-bank',
+  );
 
   useEffect(() => {
     if (!mode) return;
@@ -162,10 +182,12 @@ export function EntrySheet({
       setNote(mode.item?.note || '');
     } else if (mode.type === 'dining') {
       if (mode.item) {
+        setDiningWho(mode.item.who || 's');
         setAmount(String(mode.item.amount));
         setDate(mode.item.date);
         setNote(mode.item.note);
       } else {
+        setDiningWho(mode.defaultWho || 's');
         setAmount('');
         setDate(todayISOForMonth(year, month));
         setNote('');
@@ -173,6 +195,10 @@ export function EntrySheet({
     } else if (mode.type === 'balance') {
       const val = balances[mode.account] || 0;
       setAmount(val > 0 ? String(val) : '0');
+    } else if (mode.type === 'balanceTx') {
+      setAmount('');
+      setNote('');
+      setTransferDir('cash-to-bank');
     }
   }, [mode, year, month, categories, settings.defaultDeposits, balances]);
 
@@ -310,18 +336,36 @@ export function EntrySheet({
           mode.item,
         );
       } else if (mode.type === 'rakuten') {
-        await onSaveRakuten(year, mode.month, numericAmount, note);
+        await onSaveRakuten(year, mode.month, numericAmount, note, mode.item?.amount ?? 0);
       } else if (mode.type === 'dining') {
         await onSaveDining(
           {
             year: parts.year,
             month: parts.month,
+            who: diningWho,
             amount: numericAmount,
             date,
             note,
           },
           mode.item,
         );
+      } else if (mode.type === 'balanceTx') {
+        if (mode.txType === 'deposit') {
+          await onSaveBalanceTx({
+            type: 'deposit',
+            to: 'rakutenBank',
+            amount: numericAmount,
+            note,
+          });
+        } else {
+          await onSaveBalanceTx({
+            type: 'transfer',
+            from: transferDir === 'cash-to-bank' ? 'cash' : 'rakutenBank',
+            to: transferDir === 'cash-to-bank' ? 'rakutenBank' : 'cash',
+            amount: numericAmount,
+            note,
+          });
+        }
       } else {
         await onSaveBalance(mode.account, numericAmount);
       }
@@ -334,7 +378,7 @@ export function EntrySheet({
   const partyLabel = (id: PartyId) => getPartyLabel(id, settings.names, lang);
 
   const isEditing =
-    mode.type === 'balance' ? false : Boolean(mode.item);
+    mode.type === 'balance' || mode.type === 'balanceTx' ? false : Boolean(mode.item);
   const title =
     mode.type === 'expense'
       ? isEditing
@@ -354,9 +398,13 @@ export function EntrySheet({
               ? mode.account === 'rakutenBank'
                 ? t.rakutenBankLabel
                 : t.cashLabel
-              : isEditing
-                ? t.editDebt
-                : t.addDebtTitle;
+              : mode.type === 'balanceTx'
+                ? mode.txType === 'deposit'
+                  ? t.bankDepositTitle
+                  : t.transferTitle
+                : isEditing
+                  ? t.editDebt
+                  : t.addDebtTitle;
 
   return (
     <div
@@ -373,7 +421,7 @@ export function EntrySheet({
         <div className="sticky top-0 bg-paper/95 backdrop-blur-md px-5 pt-4 pb-3 flex items-center justify-between border-b border-line/70 z-10">
           <h2 className="text-base font-bold text-ink">{title}</h2>
           <div className="flex items-center gap-1.5">
-            {isEditing && mode.type !== 'balance' && mode.item && (
+            {isEditing && mode.type !== 'balance' && mode.type !== 'balanceTx' && mode.item && (
               <button
                 type="button"
                 aria-label="Delete entry"
@@ -599,9 +647,88 @@ export function EntrySheet({
             </div>
           )}
 
-          {/* Date + Note (Note only for Rakuten & Deposit, since those use Month(s)) */}
+          {/* DINING WHO TOGGLE (S left, D right) */}
+          {mode.type === 'dining' && (
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-ink-soft">{t.diningWhoLabel}</label>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(['s', 'd'] as PersonId[]).map((p) => {
+                  const selected = diningWho === p;
+                  const meta = PARTY_META[p];
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setDiningWho(p)}
+                      className="py-2.5 px-3 rounded-2xl text-sm font-semibold border transition cursor-pointer"
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: meta.bg,
+                              color: meta.color,
+                              borderColor: meta.dot,
+                            }
+                          : {
+                              backgroundColor: '#FFFFFF',
+                              color: '#6E665C',
+                              borderColor: '#ECE7DF',
+                            }
+                      }
+                    >
+                      {partyLabel(p)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TRANSFER DIRECTION TOGGLE */}
+          {mode.type === 'balanceTx' && mode.txType === 'transfer' && (
+            <button
+              type="button"
+              onClick={() =>
+                setTransferDir((prev) =>
+                  prev === 'cash-to-bank' ? 'bank-to-cash' : 'cash-to-bank',
+                )
+              }
+              className="w-full py-3 px-4 rounded-2xl bg-sage-soft border border-[#CFE1DB] text-sage text-sm font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition cursor-pointer"
+            >
+              <span>
+                {transferDir === 'cash-to-bank' ? t.cashToBank : t.bankToCash}
+              </span>
+              <ArrowLeftRight className="w-4 h-4 shrink-0 opacity-75" />
+            </button>
+          )}
+
+          {/* Date + Note (Note only for Rakuten, Deposit, BalanceTx) */}
           {mode.type === 'rakuten' ? (
             <div className="space-y-3">
+              {/* Live Rakuten Bank ¥1,000,000 projection */}
+              {(() => {
+                const parsed = Math.round(parseFloat(amount));
+                if (!Number.isFinite(parsed) || parsed <= 0) return null;
+                const prev = mode.item?.amount || 0;
+                const after = (balances.rakutenBank || 0) + prev - parsed;
+                const isLow = after < RAKUTEN_MIN_BALANCE;
+                const diff = RAKUTEN_MIN_BALANCE - after;
+                return isLow ? (
+                  <div className="rounded-2xl bg-honey-soft border border-[#F0DFB8] px-3.5 py-2.5 flex items-start gap-2 text-xs text-ink">
+                    <AlertTriangle className="w-4 h-4 text-honey shrink-0 mt-0.5" />
+                    <span className="tabular-nums font-medium leading-relaxed">
+                      {t.rakutenProjectedLow(formatYen(after), formatYen(diff))}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-sage-soft/75 border border-[#CFE1DB] px-3.5 py-2 flex items-center gap-2 text-xs text-sage font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span className="tabular-nums">
+                      {t.rakutenProjectedSafe(formatYen(after))}
+                    </span>
+                  </div>
+                );
+              })()}
+
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
                 <input
@@ -613,7 +740,32 @@ export function EntrySheet({
                 />
               </label>
               <p className="text-[11px] text-ink-muted px-1">
-                {t.rakutenStandaloneHint}
+                {t.rakutenAutoDeductHint}
+              </p>
+            </div>
+          ) : mode.type === 'balanceTx' ? (
+            <div className="space-y-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
+                <input
+                  type="text"
+                  placeholder={
+                    mode.txType === 'deposit'
+                      ? t.bankDepositNotePlaceholder
+                      : t.transferNotePlaceholder
+                  }
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+                />
+              </label>
+              <p className="text-[11px] text-ink-muted px-1 text-center">
+                {mode.txType === 'deposit'
+                  ? t.bankDepositHint
+                  : t.transferHint(
+                      transferDir === 'cash-to-bank' ? t.cashLabel : t.rakutenBankLabel,
+                      transferDir === 'cash-to-bank' ? t.rakutenBankLabel : t.cashLabel,
+                    )}
               </p>
             </div>
           ) : mode.type === 'balance' ? (
@@ -621,16 +773,19 @@ export function EntrySheet({
               {t.balanceStandaloneHint}
             </p>
           ) : mode.type === 'contribution' ? (
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
-              <input
-                type="text"
-                placeholder={t.notePlaceholderDeposit}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
-              />
-            </label>
+            <div className="space-y-2">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-ink-soft">{t.note}</span>
+                <input
+                  type="text"
+                  placeholder={t.notePlaceholderDeposit}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 text-sm text-ink focus:outline-none focus:border-sage placeholder:text-ink-muted"
+                />
+              </label>
+              <p className="text-[11px] text-ink-muted px-1">{t.autoCashHint}</p>
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
@@ -680,15 +835,19 @@ export function EntrySheet({
                   ? t.saveRakuten
                   : mode.type === 'balance'
                     ? t.saveBalance
-                    : isEditing
-                      ? t.saveChanges
-                      : mode.type === 'expense'
-                        ? t.addExpense
-                        : mode.type === 'contribution'
-                          ? t.addDeposit
-                          : mode.type === 'dining'
-                            ? t.addDining
-                            : t.addDebt}
+                    : mode.type === 'balanceTx'
+                      ? mode.txType === 'deposit'
+                        ? t.saveBankDeposit
+                        : t.saveTransfer
+                      : isEditing
+                        ? t.saveChanges
+                        : mode.type === 'expense'
+                          ? t.addExpense
+                          : mode.type === 'contribution'
+                            ? t.addDeposit
+                            : mode.type === 'dining'
+                              ? t.addDining
+                              : t.addDebt}
             </button>
           </div>
         </div>

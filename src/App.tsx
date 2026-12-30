@@ -15,7 +15,9 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_SETTINGS,
   DEFAULT_YEAR,
+  formatYen,
   makeId,
+  RAKUTEN_MIN_BALANCE,
   todayISOForMonth,
 } from './constants';
 import { getDebtViewForYear } from './lib/finance';
@@ -28,12 +30,14 @@ import {
   type Lang,
 } from './lib/i18n';
 import {
+  fbDeleteBalanceTx,
   fbDeleteContribution,
   fbDeleteDebt,
   fbDeleteDining,
   fbDeleteExpense,
   fbDeleteRakuten,
   fbSaveBalances,
+  fbSaveBalanceTx,
   fbSaveContribution,
   fbSaveDebt,
   fbSaveDining,
@@ -51,6 +55,7 @@ import {
 import { DEFAULT_BALANCES, loadLocalData, saveLocalData } from './lib/storage';
 import type {
   Balances,
+  BalanceTx,
   Contribution,
   Debt,
   DiningEntry,
@@ -98,6 +103,7 @@ export default function App() {
   const [dining, setDining] = useState<DiningEntry[]>([]);
   const [diningMeta, setDiningMeta] = useState<DiningMonthMeta[]>([]);
   const [balances, setBalances] = useState<Balances>(DEFAULT_BALANCES);
+  const [balanceTxs, setBalanceTxs] = useState<BalanceTx[]>([]);
   const [settings, setSettings] = useState<HouseholdSettings>(DEFAULT_SETTINGS);
   const [dataError, setDataError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -156,6 +162,7 @@ export default function App() {
         onDining: setDining,
         onDiningMeta: setDiningMeta,
         onBalances: setBalances,
+        onBalanceTxs: setBalanceTxs,
         onSettings: setSettings,
         onError: (err) => setDataError(err.message),
       });
@@ -168,6 +175,7 @@ export default function App() {
       setDining(snap.dining);
       setDiningMeta(snap.diningMeta);
       setBalances(snap.balances);
+      setBalanceTxs(snap.balanceTxs);
       setSettings(snap.settings);
     }
   }, [user]);
@@ -184,9 +192,10 @@ export default function App() {
       dining,
       diningMeta,
       balances,
+      balanceTxs,
       settings,
     });
-  }, [expenses, contributions, debts, rakuten, dining, diningMeta, balances, settings, localAccepted]);
+  }, [expenses, contributions, debts, rakuten, dining, diningMeta, balances, balanceTxs, settings, localAccepted]);
 
   const categories = useMemo(
     () => [...DEFAULT_CATEGORIES, ...settings.customCategories],
@@ -324,6 +333,15 @@ export default function App() {
       setContributions((prev) =>
         existing ? prev.map((c) => (c.id === id ? saved : c)) : [saved, ...prev],
       );
+      const delta = data.amount - (existing?.amount ?? 0);
+      if (delta !== 0) {
+        setBalances((prev) => ({
+          ...prev,
+          cash: (prev.cash || 0) + delta,
+          updatedAt: Date.now(),
+          updatedBy: actorEmail,
+        }));
+      }
     }
     if (data.year !== year) setYear(data.year);
     showToast(existing ? t.toastDepositUpdated : t.toastDepositAdded);
@@ -366,6 +384,15 @@ export default function App() {
       }
     }
 
+    if (!isFirebaseConfigured && totalAmount !== 0) {
+      setBalances((prev) => ({
+        ...prev,
+        cash: (prev.cash || 0) + totalAmount,
+        updatedAt: Date.now(),
+        updatedBy: actorEmail,
+      }));
+    }
+
     if (targetYear !== year) setYear(targetYear);
     const labels = sorted.map((m) => t.months[m]).join(', ');
     if (sorted.length === 1) {
@@ -381,9 +408,15 @@ export default function App() {
       message: t.delDepositMsg(settings.names[contrib.who]),
       action: async () => {
         if (isFirebaseConfigured) {
-          await fbDeleteContribution(contrib.id);
+          await fbDeleteContribution(contrib, actorEmail);
         } else {
           setContributions((prev) => prev.filter((c) => c.id !== contrib.id));
+          setBalances((prev) => ({
+            ...prev,
+            cash: (prev.cash || 0) - contrib.amount,
+            updatedAt: Date.now(),
+            updatedBy: actorEmail,
+          }));
         }
         showToast(t.toastDepositDeleted);
       },
@@ -457,9 +490,13 @@ export default function App() {
     targetMonth: number,
     amount: number,
     note: string,
+    previousAmount: number,
   ) => {
+    const diff = amount - previousAmount;
+    const projected = (balances.rakutenBank || 0) - diff;
+
     if (isFirebaseConfigured) {
-      await fbSaveRakuten(targetYear, targetMonth, amount, note, actorEmail);
+      await fbSaveRakuten(targetYear, targetMonth, amount, note, previousAmount, actorEmail);
     } else {
       const id = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
       const saved: RakutenEntry = {
@@ -475,8 +512,21 @@ export default function App() {
         const exists = prev.some((r) => r.id === id);
         return exists ? prev.map((r) => (r.id === id ? saved : r)) : [...prev, saved];
       });
+      if (diff !== 0) {
+        setBalances((prev) => ({
+          ...prev,
+          rakutenBank: (prev.rakutenBank || 0) - diff,
+          updatedAt: Date.now(),
+          updatedBy: actorEmail,
+        }));
+      }
     }
-    showToast(t.toastRakutenSaved);
+
+    if (projected < RAKUTEN_MIN_BALANCE) {
+      showToast(t.toastRakutenSavedLow(formatYen(projected)));
+    } else {
+      showToast(t.toastRakutenSaved);
+    }
   };
 
   const handleDeleteRakuten = (entry: RakutenEntry) => {
@@ -485,9 +535,15 @@ export default function App() {
       message: t.delRakutenMsg(t.monthsFull[entry.month], entry.year),
       action: async () => {
         if (isFirebaseConfigured) {
-          await fbDeleteRakuten(entry.id);
+          await fbDeleteRakuten(entry, actorEmail);
         } else {
           setRakuten((prev) => prev.filter((r) => r.id !== entry.id));
+          setBalances((prev) => ({
+            ...prev,
+            rakutenBank: (prev.rakutenBank || 0) + entry.amount,
+            updatedAt: Date.now(),
+            updatedBy: actorEmail,
+          }));
         }
         showToast(t.toastRakutenDeleted);
       },
@@ -536,16 +592,18 @@ export default function App() {
   const handleSetDiningMonthAction = async (
     targetYear: number,
     targetMonth: number,
+    who: PersonId,
     action: DiningMonthAction,
   ) => {
     if (isFirebaseConfigured) {
-      await fbSaveDiningMonthAction(targetYear, targetMonth, action, actorEmail);
+      await fbSaveDiningMonthAction(targetYear, targetMonth, who, action, actorEmail);
     } else {
-      const id = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+      const id = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${who}`;
       const next: DiningMonthMeta = {
         id,
         year: targetYear,
         month: targetMonth,
+        who,
         action,
         updatedAt: Date.now(),
         updatedBy: actorEmail,
@@ -572,6 +630,91 @@ export default function App() {
       setBalances(next);
     }
     showToast(t.toastBalanceSaved);
+  };
+
+  const handleSaveBalanceTx = async (
+    tx: Omit<BalanceTx, 'id' | 'createdAt' | 'createdBy'>,
+  ) => {
+    if (isFirebaseConfigured) {
+      await fbSaveBalanceTx(tx, actorEmail);
+    } else {
+      const saved: BalanceTx = {
+        ...tx,
+        id: makeId('btx'),
+        note: tx.note.trim(),
+        createdAt: Date.now(),
+        createdBy: actorEmail,
+      };
+      setBalanceTxs((prev) => [saved, ...prev]);
+      setBalances((prev) => {
+        if (tx.type === 'deposit') {
+          return {
+            ...prev,
+            rakutenBank: (prev.rakutenBank || 0) + tx.amount,
+            updatedAt: Date.now(),
+            updatedBy: actorEmail,
+          };
+        }
+        if (tx.from === 'cash' && tx.to === 'rakutenBank') {
+          return {
+            ...prev,
+            cash: (prev.cash || 0) - tx.amount,
+            rakutenBank: (prev.rakutenBank || 0) + tx.amount,
+            updatedAt: Date.now(),
+            updatedBy: actorEmail,
+          };
+        }
+        return {
+          ...prev,
+          rakutenBank: (prev.rakutenBank || 0) - tx.amount,
+          cash: (prev.cash || 0) + tx.amount,
+          updatedAt: Date.now(),
+          updatedBy: actorEmail,
+        };
+      });
+    }
+    showToast(tx.type === 'deposit' ? t.toastBankDepositSaved : t.toastTransferSaved);
+  };
+
+  const handleDeleteBalanceTx = (tx: BalanceTx) => {
+    setConfirmState({
+      title: t.delBalanceTxTitle,
+      message: t.delBalanceTxMsg,
+      action: async () => {
+        if (isFirebaseConfigured) {
+          await fbDeleteBalanceTx(tx, actorEmail);
+        } else {
+          setBalanceTxs((prev) => prev.filter((item) => item.id !== tx.id));
+          setBalances((prev) => {
+            if (tx.type === 'deposit') {
+              return {
+                ...prev,
+                rakutenBank: (prev.rakutenBank || 0) - tx.amount,
+                updatedAt: Date.now(),
+                updatedBy: actorEmail,
+              };
+            }
+            if (tx.from === 'cash' && tx.to === 'rakutenBank') {
+              return {
+                ...prev,
+                cash: (prev.cash || 0) + tx.amount,
+                rakutenBank: (prev.rakutenBank || 0) - tx.amount,
+                updatedAt: Date.now(),
+                updatedBy: actorEmail,
+              };
+            }
+            return {
+              ...prev,
+              rakutenBank: (prev.rakutenBank || 0) + tx.amount,
+              cash: (prev.cash || 0) - tx.amount,
+              updatedAt: Date.now(),
+              updatedBy: actorEmail,
+            };
+          });
+        }
+        showToast(t.toastBalanceTxDeleted);
+      },
+    });
   };
 
   const handleSaveSettings = async (next: HouseholdSettings) => {
@@ -887,8 +1030,12 @@ export default function App() {
               year={year}
               lang={lang}
               balances={balances}
+              balanceTxs={balanceTxs}
               entries={rakuten}
               onEditBalance={(account) => setSheetMode({ type: 'balance', account })}
+              onOpenBankDeposit={() => setSheetMode({ type: 'balanceTx', txType: 'deposit' })}
+              onOpenTransfer={() => setSheetMode({ type: 'balanceTx', txType: 'transfer' })}
+              onDeleteBalanceTx={handleDeleteBalanceTx}
               onEditMonth={(m, item) => setSheetMode({ type: 'rakuten', month: m, item })}
             />
           )}
@@ -898,11 +1045,11 @@ export default function App() {
               year={year}
               month={month}
               lang={lang}
-              monthlyBudget={settings.diningMonthlyBudget ?? 7500}
+              settings={settings}
               entries={dining}
               metaList={diningMeta}
               onSelectMonth={setMonth}
-              onAddDining={() => setSheetMode({ type: 'dining' })}
+              onAddDining={(defaultWho) => setSheetMode({ type: 'dining', defaultWho })}
               onEditDining={(item) => setSheetMode({ type: 'dining', item })}
               onSetMonthAction={handleSetDiningMonthAction}
               onOpenSettings={() => setSettingsOpen(true)}
@@ -973,6 +1120,7 @@ export default function App() {
         onSaveDining={handleSaveDining}
         onDeleteDining={handleDeleteDining}
         onSaveBalance={handleSaveBalance}
+        onSaveBalanceTx={handleSaveBalanceTx}
       />
 
       {/* Settings Sheet */}

@@ -37,8 +37,11 @@ export function SettingsSheet({
   const [sName, setSName] = useState(settings.names.s);
   const [dDep, setDDep] = useState(String(settings.defaultDeposits.d || ''));
   const [sDep, setSDep] = useState(String(settings.defaultDeposits.s || ''));
-  const [diningBudget, setDiningBudget] = useState(
-    String(settings.diningMonthlyBudget ?? 7500),
+  const [sDining, setSDining] = useState(
+    String(settings.diningBudgets?.s ?? 7500),
+  );
+  const [dDining, setDDining] = useState(
+    String(settings.diningBudgets?.d ?? 7500),
   );
   const [newCatName, setNewCatName] = useState('');
   const [newCatIcon, setNewCatIcon] = useState<CategoryIconName>('sparkles');
@@ -50,7 +53,8 @@ export function SettingsSheet({
     setSName(settings.names.s);
     setDDep(String(settings.defaultDeposits.d || ''));
     setSDep(String(settings.defaultDeposits.s || ''));
-    setDiningBudget(String(settings.diningMonthlyBudget ?? 7500));
+    setSDining(String(settings.diningBudgets?.s ?? 7500));
+    setDDining(String(settings.diningBudgets?.d ?? 7500));
   }, [open, settings]);
 
   if (!open) return null;
@@ -69,7 +73,10 @@ export function SettingsSheet({
           d: Math.max(0, parseInt(dDep, 10) || 0),
           s: Math.max(0, parseInt(sDep, 10) || 0),
         },
-        diningMonthlyBudget: Math.max(0, parseInt(diningBudget, 10) || 7500),
+        diningBudgets: {
+          s: Math.max(0, parseInt(sDining, 10) || 7500),
+          d: Math.max(0, parseInt(dDining, 10) || 7500),
+        },
       });
       onClose();
     } finally {
@@ -203,15 +210,27 @@ export function SettingsSheet({
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-sage"
                 />
               </label>
-              <label className="space-y-1 col-span-2">
+              <label className="space-y-1">
                 <span className="text-[11px] font-medium text-ink-soft">
-                  {t.diningMonthlyBudgetLabel}
+                  {t.diningBudgetForLabel(sName.trim() || 'S')}
                 </span>
                 <input
                   type="number"
                   min={0}
-                  value={diningBudget}
-                  onChange={(e) => setDiningBudget(e.target.value)}
+                  value={sDining}
+                  onChange={(e) => setSDining(e.target.value)}
+                  className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-sage"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-medium text-ink-soft">
+                  {t.diningBudgetForLabel(dName.trim() || 'D')}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  value={dDining}
+                  onChange={(e) => setDDining(e.target.value)}
                   className="w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-sage"
                 />
               </label>

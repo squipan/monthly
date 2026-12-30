@@ -14,6 +14,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  increment,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -26,6 +27,7 @@ import {
 import { DEFAULT_SETTINGS, makeId } from '../constants';
 import type {
   Balances,
+  BalanceTx,
   Contribution,
   Debt,
   DiningEntry,
@@ -33,6 +35,7 @@ import type {
   DiningMonthMeta,
   Expense,
   HouseholdSettings,
+  PersonId,
   RakutenEntry,
 } from '../types';
 
@@ -128,14 +131,14 @@ export async function logoutFirebase(): Promise<void> {
 }
 
 function householdCol(
-  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta',
+  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta' | 'balanceTxs',
 ) {
   if (!db) throw new Error('Firestore not initialized.');
   return collection(db, 'households', HOUSEHOLD_ID, name);
 }
 
 function householdDoc(
-  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta',
+  name: 'expenses' | 'contributions' | 'debts' | 'rakuten' | 'dining' | 'diningMeta' | 'balanceTxs',
   id: string,
 ) {
   if (!db) throw new Error('Firestore not initialized.');
@@ -160,6 +163,7 @@ export function subscribeHouseholdData(handlers: {
   onDining: (items: DiningEntry[]) => void;
   onDiningMeta: (items: DiningMonthMeta[]) => void;
   onBalances: (balances: Balances) => void;
+  onBalanceTxs: (items: BalanceTx[]) => void;
   onSettings: (settings: HouseholdSettings) => void;
   onError: (err: Error) => void;
 }): () => void {
@@ -207,10 +211,10 @@ export function subscribeHouseholdData(handlers: {
   const unsub5 = onSnapshot(
     householdCol('dining'),
     (snap) => {
-      const items = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<DiningEntry, 'id'>),
-      }));
+      const items = snap.docs.map((d) => {
+        const raw = d.data() as Omit<DiningEntry, 'id'> & { who?: PersonId };
+        return { id: d.id, ...raw, who: raw.who || 's' };
+      });
       handlers.onDining(items);
     },
     (err) => handlers.onError(err),
@@ -219,10 +223,10 @@ export function subscribeHouseholdData(handlers: {
   const unsub6 = onSnapshot(
     householdCol('diningMeta'),
     (snap) => {
-      const items = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as Omit<DiningMonthMeta, 'id'>),
-      }));
+      const items = snap.docs.map((d) => {
+        const raw = d.data() as Omit<DiningMonthMeta, 'id'> & { who?: PersonId };
+        return { id: d.id, ...raw, who: raw.who || 's' };
+      });
       handlers.onDiningMeta(items);
     },
     (err) => handlers.onError(err),
@@ -246,11 +250,25 @@ export function subscribeHouseholdData(handlers: {
     (err) => handlers.onError(err),
   );
 
+  const unsubBalanceTxs = onSnapshot(
+    householdCol('balanceTxs'),
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<BalanceTx, 'id'>),
+      }));
+      handlers.onBalanceTxs(items);
+    },
+    (err) => handlers.onError(err),
+  );
+
   const unsub8 = onSnapshot(
     settingsDoc(),
     (snap) => {
       if (snap.exists()) {
         const data = snap.data() as Partial<HouseholdSettings>;
+        const legacyBudget =
+          typeof data.diningMonthlyBudget === 'number' ? data.diningMonthlyBudget : 7500;
         handlers.onSettings({
           names: { ...DEFAULT_SETTINGS.names, ...(data.names || {}) },
           customCategories: data.customCategories || [],
@@ -258,10 +276,10 @@ export function subscribeHouseholdData(handlers: {
             ...DEFAULT_SETTINGS.defaultDeposits,
             ...(data.defaultDeposits || {}),
           },
-          diningMonthlyBudget:
-            typeof data.diningMonthlyBudget === 'number'
-              ? data.diningMonthlyBudget
-              : DEFAULT_SETTINGS.diningMonthlyBudget,
+          diningBudgets: {
+            s: data.diningBudgets?.s ?? legacyBudget,
+            d: data.diningBudgets?.d ?? legacyBudget,
+          },
         });
       } else {
         handlers.onSettings(DEFAULT_SETTINGS);
@@ -278,6 +296,7 @@ export function subscribeHouseholdData(handlers: {
     unsub5();
     unsub6();
     unsub7();
+    unsubBalanceTxs();
     unsub8();
   };
 }
@@ -371,6 +390,8 @@ export async function fbSaveContribution(
   existing: Contribution | undefined,
   userEmail: string,
 ): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
   const id = existing?.id || makeId('con');
   const payload: Omit<Contribution, 'id'> = {
     ...contrib,
@@ -378,11 +399,33 @@ export async function fbSaveContribution(
     createdAt: existing?.createdAt ?? Date.now(),
     createdBy: existing?.createdBy ?? userEmail,
   };
-  await setDoc(householdDoc('contributions', id), payload);
+  batch.set(householdDoc('contributions', id), payload);
+
+  // Automatically sync Cash on Hand by exact delta
+  const delta = contrib.amount - (existing?.amount ?? 0);
+  if (delta !== 0) {
+    batch.set(
+      balancesDoc(),
+      { cash: increment(delta), updatedAt: Date.now(), updatedBy: userEmail },
+      { merge: true },
+    );
+  }
+  await batch.commit();
 }
 
-export async function fbDeleteContribution(id: string): Promise<void> {
-  await deleteDoc(householdDoc('contributions', id));
+export async function fbDeleteContribution(
+  contrib: Contribution,
+  userEmail: string,
+): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
+  batch.delete(householdDoc('contributions', contrib.id));
+  batch.set(
+    balancesDoc(),
+    { cash: increment(-contrib.amount), updatedAt: Date.now(), updatedBy: userEmail },
+    { merge: true },
+  );
+  await batch.commit();
 }
 
 export async function fbSaveDebt(
@@ -422,8 +465,11 @@ export async function fbSaveRakuten(
   month: number,
   amount: number,
   note: string,
+  previousAmount: number,
   userEmail: string,
 ): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
   const id = `${year}-${String(month + 1).padStart(2, '0')}`;
   const payload: Omit<RakutenEntry, 'id'> = {
     year,
@@ -433,11 +479,33 @@ export async function fbSaveRakuten(
     updatedAt: Date.now(),
     updatedBy: userEmail,
   };
-  await setDoc(householdDoc('rakuten', id), payload);
+  batch.set(householdDoc('rakuten', id), payload);
+
+  // Automatically deduct difference from Rakuten Bank
+  const diff = amount - previousAmount;
+  if (diff !== 0) {
+    batch.set(
+      balancesDoc(),
+      { rakutenBank: increment(-diff), updatedAt: Date.now(), updatedBy: userEmail },
+      { merge: true },
+    );
+  }
+  await batch.commit();
 }
 
-export async function fbDeleteRakuten(id: string): Promise<void> {
-  await deleteDoc(householdDoc('rakuten', id));
+export async function fbDeleteRakuten(
+  entry: RakutenEntry,
+  userEmail: string,
+): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
+  batch.delete(householdDoc('rakuten', entry.id));
+  batch.set(
+    balancesDoc(),
+    { rakutenBank: increment(entry.amount), updatedAt: Date.now(), updatedBy: userEmail },
+    { merge: true },
+  );
+  await batch.commit();
 }
 
 export async function fbSaveDining(
@@ -462,13 +530,15 @@ export async function fbDeleteDining(id: string): Promise<void> {
 export async function fbSaveDiningMonthAction(
   year: number,
   month: number,
+  who: PersonId,
   action: DiningMonthAction,
   userEmail: string,
 ): Promise<void> {
-  const id = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const id = `${year}-${String(month + 1).padStart(2, '0')}-${who}`;
   const payload: Omit<DiningMonthMeta, 'id'> = {
     year,
     month,
+    who,
     action,
     updatedAt: Date.now(),
     updatedBy: userEmail,
@@ -477,7 +547,99 @@ export async function fbSaveDiningMonthAction(
 }
 
 export async function fbSaveBalances(balances: Balances): Promise<void> {
-  await setDoc(balancesDoc(), balances);
+  await setDoc(balancesDoc(), balances, { merge: true });
+}
+
+export async function fbSaveBalanceTx(
+  tx: Omit<BalanceTx, 'id' | 'createdAt' | 'createdBy'>,
+  userEmail: string,
+): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
+  const id = makeId('btx');
+  const now = Date.now();
+  const payload: Omit<BalanceTx, 'id'> = {
+    type: tx.type,
+    ...(tx.from ? { from: tx.from } : {}),
+    to: tx.to,
+    amount: tx.amount,
+    note: tx.note.trim(),
+    createdAt: now,
+    createdBy: userEmail,
+  };
+  batch.set(householdDoc('balanceTxs', id), payload);
+
+  if (tx.type === 'deposit') {
+    batch.set(
+      balancesDoc(),
+      { rakutenBank: increment(tx.amount), updatedAt: now, updatedBy: userEmail },
+      { merge: true },
+    );
+  } else if (tx.from === 'cash' && tx.to === 'rakutenBank') {
+    batch.set(
+      balancesDoc(),
+      {
+        cash: increment(-tx.amount),
+        rakutenBank: increment(tx.amount),
+        updatedAt: now,
+        updatedBy: userEmail,
+      },
+      { merge: true },
+    );
+  } else if (tx.from === 'rakutenBank' && tx.to === 'cash') {
+    batch.set(
+      balancesDoc(),
+      {
+        rakutenBank: increment(-tx.amount),
+        cash: increment(tx.amount),
+        updatedAt: now,
+        updatedBy: userEmail,
+      },
+      { merge: true },
+    );
+  }
+  await batch.commit();
+}
+
+export async function fbDeleteBalanceTx(
+  tx: BalanceTx,
+  userEmail: string,
+): Promise<void> {
+  if (!db) throw new Error('Firestore not initialized.');
+  const batch = writeBatch(db);
+  const now = Date.now();
+  batch.delete(householdDoc('balanceTxs', tx.id));
+
+  if (tx.type === 'deposit') {
+    batch.set(
+      balancesDoc(),
+      { rakutenBank: increment(-tx.amount), updatedAt: now, updatedBy: userEmail },
+      { merge: true },
+    );
+  } else if (tx.from === 'cash' && tx.to === 'rakutenBank') {
+    batch.set(
+      balancesDoc(),
+      {
+        cash: increment(tx.amount),
+        rakutenBank: increment(-tx.amount),
+        updatedAt: now,
+        updatedBy: userEmail,
+      },
+      { merge: true },
+    );
+  } else if (tx.from === 'rakutenBank' && tx.to === 'cash') {
+    batch.set(
+      balancesDoc(),
+      {
+        rakutenBank: increment(tx.amount),
+        cash: increment(-tx.amount),
+        updatedAt: now,
+        updatedBy: userEmail,
+      },
+      { merge: true },
+    );
+  }
+  await batch.commit();
 }
 
 export async function fbSaveSettings(settings: HouseholdSettings): Promise<void> {

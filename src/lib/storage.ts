@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS } from '../constants';
 import type {
   Balances,
+  BalanceTx,
   Contribution,
   Debt,
   DiningEntry,
@@ -27,6 +28,7 @@ export interface LocalSnapshot {
   dining: DiningEntry[];
   diningMeta: DiningMonthMeta[];
   balances: Balances;
+  balanceTxs: BalanceTx[];
   settings: HouseholdSettings;
 }
 
@@ -42,21 +44,31 @@ export function loadLocalData(): LocalSnapshot {
         dining: [],
         diningMeta: [],
         balances: DEFAULT_BALANCES,
+        balanceTxs: [],
         settings: DEFAULT_SETTINGS,
       };
     }
     const parsed = JSON.parse(raw) as Partial<LocalSnapshot>;
+    const legacyBudget =
+      typeof parsed.settings?.diningMonthlyBudget === 'number'
+        ? parsed.settings.diningMonthlyBudget
+        : 7500;
     return {
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
       contributions: Array.isArray(parsed.contributions) ? parsed.contributions : [],
       debts: Array.isArray(parsed.debts) ? parsed.debts : [],
       rakuten: Array.isArray(parsed.rakuten) ? parsed.rakuten : [],
-      dining: Array.isArray(parsed.dining) ? parsed.dining : [],
-      diningMeta: Array.isArray(parsed.diningMeta) ? parsed.diningMeta : [],
+      dining: Array.isArray(parsed.dining)
+        ? parsed.dining.map((d) => ({ ...d, who: d.who || 's' }))
+        : [],
+      diningMeta: Array.isArray(parsed.diningMeta)
+        ? parsed.diningMeta.map((m) => ({ ...m, who: m.who || 's' }))
+        : [],
       balances: {
         ...DEFAULT_BALANCES,
         ...(parsed.balances || {}),
       },
+      balanceTxs: Array.isArray(parsed.balanceTxs) ? parsed.balanceTxs : [],
       settings: {
         names: { ...DEFAULT_SETTINGS.names, ...(parsed.settings?.names || {}) },
         customCategories: Array.isArray(parsed.settings?.customCategories)
@@ -66,10 +78,10 @@ export function loadLocalData(): LocalSnapshot {
           ...DEFAULT_SETTINGS.defaultDeposits,
           ...(parsed.settings?.defaultDeposits || {}),
         },
-        diningMonthlyBudget:
-          typeof parsed.settings?.diningMonthlyBudget === 'number'
-            ? parsed.settings.diningMonthlyBudget
-            : DEFAULT_SETTINGS.diningMonthlyBudget,
+        diningBudgets: {
+          s: parsed.settings?.diningBudgets?.s ?? legacyBudget,
+          d: parsed.settings?.diningBudgets?.d ?? legacyBudget,
+        },
       },
     };
   } catch {
@@ -81,6 +93,7 @@ export function loadLocalData(): LocalSnapshot {
       dining: [],
       diningMeta: [],
       balances: DEFAULT_BALANCES,
+      balanceTxs: [],
       settings: DEFAULT_SETTINGS,
     };
   }

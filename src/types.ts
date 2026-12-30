@@ -85,6 +85,7 @@ export interface DiningEntry {
   id: string;
   year: number;
   month: number; // 0..11
+  who: PersonId;
   amount: number; // integer JPY
   date: string; // YYYY-MM-DD
   note: string;
@@ -95,9 +96,10 @@ export interface DiningEntry {
 export type DiningMonthAction = 'carry' | 'cashout';
 
 export interface DiningMonthMeta {
-  id: string; // e.g. "2027-01"
+  id: string; // e.g. "2027-01-s"
   year: number;
   month: number; // 0..11
+  who: PersonId;
   action: DiningMonthAction;
   updatedAt: number;
   updatedBy: string;
@@ -108,6 +110,19 @@ export interface Balances {
   cash: number;
   updatedAt: number;
   updatedBy: string;
+}
+
+export type BalanceTxType = 'deposit' | 'transfer';
+
+export interface BalanceTx {
+  id: string;
+  type: BalanceTxType;
+  from?: 'cash' | 'rakutenBank';
+  to: 'rakutenBank' | 'cash';
+  amount: number; // integer JPY
+  note: string;
+  createdAt: number;
+  createdBy: string;
 }
 
 export interface HouseholdSettings {
@@ -121,7 +136,12 @@ export interface HouseholdSettings {
     d: number;
     s: number;
   };
-  diningMonthlyBudget: number;
+  diningBudgets: {
+    s: number;
+    d: number;
+  };
+  /** Legacy fallback from earlier single-budget version */
+  diningMonthlyBudget?: number;
 }
 
 export type SheetMode =
@@ -129,5 +149,6 @@ export type SheetMode =
   | { type: 'contribution'; item?: Contribution }
   | { type: 'debt'; item?: Debt; defaultFrom?: PartyId; defaultTo?: PartyId }
   | { type: 'rakuten'; month: number; item?: RakutenEntry }
-  | { type: 'dining'; item?: DiningEntry }
-  | { type: 'balance'; account: 'rakutenBank' | 'cash' };
+  | { type: 'dining'; item?: DiningEntry; defaultWho?: PersonId }
+  | { type: 'balance'; account: 'rakutenBank' | 'cash' }
+  | { type: 'balanceTx'; txType: BalanceTxType };

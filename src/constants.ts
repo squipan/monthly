@@ -16,6 +16,7 @@ export const MONTHS_JP = [
 ] as const;
 
 export const DEFAULT_YEAR = 2027;
+export const RAKUTEN_MIN_BALANCE = 1_000_000;
 
 export const DEFAULT_SETTINGS: HouseholdSettings = {
   names: {
@@ -28,7 +29,10 @@ export const DEFAULT_SETTINGS: HouseholdSettings = {
     d: 70000,
     s: 65000,
   },
-  diningMonthlyBudget: 7500,
+  diningBudgets: {
+    s: 7500,
+    d: 7500,
+  },
 };
 
 export const PARTY_META: Record<
