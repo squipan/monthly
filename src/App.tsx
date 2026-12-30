@@ -70,6 +70,7 @@ import type {
   SheetMode,
   TabId,
 } from './types';
+import { AppLogo } from './components/AppLogo';
 import { AuthScreen } from './components/AuthScreen';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DebtsTab } from './components/DebtsTab';
@@ -810,9 +811,7 @@ export default function App() {
   if (!authReady) {
     return (
       <div className="min-h-dvh ambient-canvas flex items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-paper border border-line flex items-center justify-center shadow-sm animate-pulse">
-          <span className="text-xl font-bold text-ink">家</span>
-        </div>
+        <AppLogo className="w-14 h-14 rounded-[18px] animate-pulse" />
       </div>
     );
   }
@@ -855,9 +854,7 @@ export default function App() {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 shrink-0 flex-col bg-paper/85 backdrop-blur-md border-r border-line p-5 sticky top-0 h-dvh">
         <div className="flex items-center gap-3 px-1">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sage-soft via-paper to-peach-soft border border-line flex items-center justify-center shadow-sm">
-            <span className="text-lg font-bold text-ink">家</span>
-          </div>
+          <AppLogo className="w-10 h-10 rounded-[14px] border border-line" />
           <div>
             <div className="text-sm font-bold text-ink leading-tight">{t.appName}</div>
             <div className="text-xs text-ink-soft">

@@ -1,20 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FBF8F3"/>
-      <stop offset="100%" stop-color="#EFE9DE"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6E9A8D"/>
-      <stop offset="100%" stop-color="#4F7B6E"/>
+    <linearGradient id="kbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDFBF8"/>
+      <stop offset="100%" stop-color="#EFE9DF"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <circle cx="380" cy="140" r="64" fill="#F4DFD5" opacity="0.85"/>
-  <circle cx="145" cy="390" r="78" fill="#E3ECE9" opacity="0.9"/>
-  <rect x="116" y="136" width="280" height="240" rx="56" fill="#FFFFFF" stroke="#E8E1D6" stroke-width="6"/>
-  <rect x="116" y="136" width="280" height="72" rx="36" fill="url(#accent)"/>
-  <rect x="116" y="176" width="280" height="32" fill="url(#accent)"/>
-  <text x="256" y="182" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="30" fill="#FFFFFF" letter-spacing="4">KAKEIBO</text>
-  <text x="256" y="324" text-anchor="middle" font-family="'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif" font-weight="700" font-size="118" fill="#2E2A26">家</text>
+  <rect width="512" height="512" fill="url(#kbg)"/>
+  <rect x="42" y="42" width="428" height="428" rx="92" fill="none" stroke="#E5DDD1" stroke-width="5"/>
+  <!-- Rounded roof arch -->
+  <path d="M108 232 L240 116 C249 108 263 108 272 116 L404 232"
+        fill="none" stroke="#2E2A26" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Soft white backing glow behind monogram -->
+  <circle cx="256" cy="306" r="110" fill="#FFFFFF" opacity="0.72"/>
+  <!-- Stylized S (peach, left) -->
+  <path d="M244 252 C244 226 202 220 184 238 C168 254 176 280 206 290 C236 300 250 322 242 348 C232 376 184 380 166 358"
+        fill="none" stroke="#C47660" stroke-width="24" stroke-linecap="round"/>
+  <!-- Stylized D (sage, right) -->
+  <path d="M282 232 L282 368" stroke="#4F7E71" stroke-width="24" stroke-linecap="round"/>
+  <path d="M282 232 C348 232 368 264 368 300 C368 336 348 368 282 368"
+        fill="none" stroke="#4F7E71" stroke-width="24" stroke-linecap="round"/>
+  <!-- Shared honey dot -->
+  <circle cx="261" cy="212" r="11" fill="#D49A3A"/>
+  <!-- Subtle base line -->
+  <line x1="168" y1="416" x2="344" y2="416" stroke="#CFC5B7" stroke-width="10" stroke-linecap="round"/>
 </svg>

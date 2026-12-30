@@ -7,6 +7,7 @@ import {
   signupWithEmail,
 } from '../lib/firebase';
 import { STRINGS, type Lang } from '../lib/i18n';
+import { AppLogo } from './AppLogo';
 import { LanguageToggle } from './LanguageToggle';
 
 interface Props {
@@ -58,9 +59,7 @@ export function AuthScreen({ lang, onChangeLang, onContinueLocal }: Props) {
       <div className="animate-fade-up w-full max-w-sm rounded-[32px] kakeibo-card p-6 sm:p-7 space-y-6">
         {/* Emblem */}
         <div className="text-center space-y-2.5">
-          <div className="mx-auto w-16 h-16 rounded-[22px] bg-gradient-to-br from-sage-soft via-paper to-peach-soft border border-line flex items-center justify-center shadow-sm">
-            <span className="text-2xl font-bold text-ink">家</span>
-          </div>
+          <AppLogo className="mx-auto w-16 h-16 rounded-[20px] border border-line" />
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-sage">
               D &amp; S
